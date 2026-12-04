@@ -205,6 +205,7 @@ export function BusinessOverview({
       <div className="db-mobile-bar">
         <Brand />
         <NavigationDrawer
+          iconOnly
           title="Business workspace"
           label="Workspace menu"
           breakpoint={850}

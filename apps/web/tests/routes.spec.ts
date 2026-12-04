@@ -62,7 +62,7 @@ test("visitors can browse the public site and use the mobile menu", async ({
     ).toBeLessThanOrEqual(360);
   }
   await page.goto("/");
-  await page.getByText("Menu", { exact: true }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page
     .getByRole("navigation", { name: "Product" })
     .getByRole("link", { name: "Pricing" })

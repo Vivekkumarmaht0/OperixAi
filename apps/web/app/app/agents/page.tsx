@@ -81,9 +81,9 @@ export default async function AgentPage({
       initialStep={
         step === "playground"
           ? "playground"
-          : step === "knowledge" || (!step && !initial)
-            ? "knowledge"
-            : "configuration"
+          : step === "setup"
+            ? "configuration"
+            : "knowledge"
       }
       knowledge={
         <KnowledgeBase

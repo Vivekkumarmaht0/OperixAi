@@ -24,4 +24,13 @@ test("local review dashboard opens directly to workspace metrics", async ({
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(360);
+  const menu = page.getByRole("button", { name: "Workspace menu" });
+  await expect(menu).toHaveText("");
+  await expect(menu.locator("svg")).toBeVisible();
+  await menu.click();
+  const drawer = page.getByRole("dialog", { name: "Business workspace" });
+  await expect(drawer).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+  await expect(menu).toBeFocused();
 });

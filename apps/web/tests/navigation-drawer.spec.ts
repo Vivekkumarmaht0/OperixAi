@@ -56,6 +56,8 @@ test("mobile navigation traps focus, closes on Escape, and follows pricing", asy
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto("/");
   const menu = page.getByRole("button", { name: "Menu", exact: true });
+  await expect(menu).toHaveText("");
+  await expect(menu.locator("svg")).toBeVisible();
   await menu.focus();
   await page.keyboard.press("Enter");
   const drawer = page.getByRole("dialog", { name: "Explore Operix AI" });

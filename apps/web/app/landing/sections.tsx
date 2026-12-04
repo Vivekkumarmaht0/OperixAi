@@ -55,16 +55,7 @@ const integrations = [
 
 export function Integrations() {
   return (
-    <section
-      className="op-wrap op-integrations"
-      aria-labelledby="op-integrations-title"
-    >
-      <div className="op-integration-heading">
-        <h2 id="op-integrations-title">Planned integrations</h2>
-        <Link href="/integrations" className="op-text-link">
-          View integration status <ArrowUpRight size={15} />
-        </Link>
-      </div>
+    <section className="op-wrap op-integrations" aria-label="Integrations">
       <ul className="op-integration-list">
         {integrations.map(({ name, Icon }) => (
           <li key={name}>

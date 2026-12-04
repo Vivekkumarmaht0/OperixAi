@@ -87,7 +87,7 @@ export function Studio({
   canDelete = preview,
   canUseAssistant = preview,
   knowledge,
-  initialStep = "configuration",
+  initialStep,
 }: {
   workspace: string;
   name: string;
@@ -107,7 +107,9 @@ export function Studio({
     ...defaultConfig(initial?.config.name ?? ""),
     ...initial?.config,
   });
-  const [tab, setTab] = useState<Tab>(initialStep);
+  const [tab, setTab] = useState<Tab>(
+    initialStep ?? (knowledge ? "knowledge" : "configuration"),
+  );
   const availableTabs = knowledge
     ? tabs
     : tabs.filter(([value]) => value !== "knowledge");
@@ -179,6 +181,7 @@ export function Studio({
           throw new Error(result.error ?? "Could not load this agent.");
         loaded(result);
       }
+      if (tab === "knowledge" && !discard) setTab("configuration");
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Could not load this agent.",
@@ -481,52 +484,48 @@ export function Studio({
           )}
           <div className="studio-heading">
             <div>
-              <p>BUILD YOUR AI TEAM</p>
               <h1>Agent Studio</h1>
               <span>
-                Add business knowledge, set up your agent, then test and publish
-                it.
+                Add what your agent should know, then set it up and test it.
               </span>
             </div>
-            <div className="studio-heading-actions">
-              {detail && tab !== "knowledge" && (
-                <>
+            {detail && tab !== "knowledge" && (
+              <div className="studio-heading-actions">
+                <button
+                  className="studio-secondary"
+                  disabled={busy || dirty || (!detail.active && atLimit)}
+                  onClick={() => mutate("state")}
+                >
+                  {detail.active ? <Pause size={15} /> : <Play size={15} />}
+                  {detail.active ? "Pause" : "Activate"}
+                </button>
+                <button
+                  className="studio-primary"
+                  disabled={busy || dirty || (!detail.active && atLimit)}
+                  onClick={() => setPublishConfirm(true)}
+                >
+                  <ArrowUpRight size={16} /> Publish version
+                </button>
+                {canDelete && (
                   <button
+                    type="button"
                     className="studio-secondary"
-                    disabled={busy || dirty || (!detail.active && atLimit)}
-                    onClick={() => mutate("state")}
+                    disabled={busy}
+                    onClick={removeAgent}
                   >
-                    {detail.active ? <Pause size={15} /> : <Play size={15} />}
-                    {detail.active ? "Pause" : "Activate"}
+                    Delete agent
                   </button>
-                  <button
-                    className="studio-primary"
-                    disabled={busy || dirty || (!detail.active && atLimit)}
-                    onClick={() => setPublishConfirm(true)}
+                )}
+                {!preview && detail.published_version && (
+                  <Link
+                    className="studio-secondary"
+                    href={`/app/agents/${detail.id}/widget?workspace=${workspace}`}
                   >
-                    <ArrowUpRight size={16} /> Publish version
-                  </button>
-                  {canDelete && (
-                    <button
-                      type="button"
-                      className="studio-secondary"
-                      disabled={busy}
-                      onClick={removeAgent}
-                    >
-                      Delete agent
-                    </button>
-                  )}
-                  {!preview && detail.published_version && (
-                    <Link
-                      className="studio-secondary"
-                      href={`/app/agents/${detail.id}/widget?workspace=${workspace}`}
-                    >
-                      Install website widget
-                    </Link>
-                  )}
-                </>
-              )}
-            </div>
+                    Install website widget
+                  </Link>
+                )}
+              </div>
+            )}
           </div>
           {adding && (
             <form className="studio-create" onSubmit={create}>
@@ -621,13 +620,20 @@ export function Studio({
               aria-labelledby="studio-tab-knowledge"
             >
               {knowledge}
-              <button
-                type="button"
-                className="studio-primary"
-                onClick={() => setTab("configuration")}
-              >
-                Continue to agent setup
-              </button>
+              <div className="studio-knowledge-next">
+                <button
+                  type="button"
+                  className="studio-primary"
+                  onClick={() => {
+                    setTab("configuration");
+                    document
+                      .getElementById("studio-tab-configuration")
+                      ?.focus();
+                  }}
+                >
+                  Continue to agent setup <ChevronRight size={16} aria-hidden />
+                </button>
+              </div>
             </section>
           )}
           {tab !== "knowledge" &&

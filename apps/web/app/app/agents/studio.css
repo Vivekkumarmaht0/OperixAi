@@ -173,12 +173,6 @@
   gap: 20px;
   margin-bottom: 18px;
 }
-.studio-heading > div:first-child > p {
-  font-size: 10px;
-  color: var(--graphite);
-  letter-spacing: 0.1em;
-  margin: 0 0 6px;
-}
 .studio-heading h1 {
   font-size: 30px;
   font-weight: 600;
@@ -782,6 +776,11 @@
   padding: 0;
   min-width: 0;
   border: 0;
+}
+.studio-knowledge-next {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
 }
 
 @media (max-width: 600px) {

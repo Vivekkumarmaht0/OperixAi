@@ -71,6 +71,7 @@ export function KnowledgeBase({
   const [scanning, setScanning] = useState(false);
   const [adding, setAdding] = useState(false);
   const [scanProgress, setScanProgress] = useState<CrawlRun | null>(null);
+  const [notice, setNotice] = useState("");
   const scanControl = useRef<AbortController | null>(null);
   const pendingStart = useRef<{
     id: string;
@@ -80,6 +81,10 @@ export function KnowledgeBase({
   const pauseScan = useRef(false);
   useEffect(() => () => scanControl.current?.abort(), []);
   const file = useRef<HTMLInputElement>(null);
+  const sourceTitle = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (adding || editing) sourceTitle.current?.focus();
+  }, [adding, editing]);
   async function request(
     method: string,
     body?: object,
@@ -110,6 +115,7 @@ export function KnowledgeBase({
     event.preventDefault();
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       const data =
         editing && selected
@@ -137,6 +143,7 @@ export function KnowledgeBase({
       setEditing(false);
       setAdding(false);
       setForm(blank());
+      setNotice("Source saved and indexed.");
     } catch (reason) {
       setError(
         reason instanceof Error
@@ -150,12 +157,14 @@ export function KnowledgeBase({
   async function upload(event: React.ChangeEvent<HTMLInputElement>) {
     const item = event.target.files?.[0];
     if (!item) return;
+    setError("");
+    setNotice("");
     if (item.size > 1_000_000) {
-      setError("Files must be 1 MB or smaller for this preview.");
+      setError("Choose a file that is 1 MB or smaller.");
+      event.target.value = "";
       return;
     }
     setBusy(true);
-    setError("");
     try {
       const base64 = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
@@ -173,6 +182,7 @@ export function KnowledgeBase({
         content_base64: base64,
       });
       await refresh(data.id);
+      setNotice("File uploaded and indexed.");
     } catch (reason) {
       setError(
         reason instanceof Error
@@ -202,6 +212,7 @@ export function KnowledgeBase({
     setBusy(true);
     setScanning(true);
     setError("");
+    setNotice("");
     let batch = resume?.batch ?? 0;
     try {
       while (!pauseScan.current) {
@@ -317,50 +328,16 @@ export function KnowledgeBase({
   }
   return (
     <div className="kb-embedded">
-      <section className="kb-hero">
-        <div>
-          <h2>Add business knowledge</h2>
-          <p>
-            Scan your website, upload a file up to 1 MB, or add information by
-            hand.
-          </p>
-        </div>
-        <div className="kb-hero-actions">
-          <button
-            className="kb-secondary"
-            onClick={() => file.current?.click()}
-            disabled={busy}
-          >
-            <FileUp size={16} /> Upload file
-          </button>
-          <input
-            ref={file}
-            type="file"
-            accept=".pdf,.docx,.csv,.xlsx,.txt,.md"
-            onChange={upload}
-            hidden
-          />
-          <button
-            className="kb-primary"
-            onClick={() => {
-              setEditing(false);
-              setForm(blank());
-              setSelected(null);
-              setAdding(true);
-            }}
-            disabled={busy}
-          >
-            <Plus size={16} /> Add knowledge
-          </button>
-        </div>
-      </section>
+      <header className="kb-intro">
+        <h2>Business knowledge</h2>
+        <p>Add the information your agent needs to answer customers.</p>
+      </header>
       <section className="kb-crawl" aria-labelledby="crawl-heading">
         <div>
-          <h2 id="crawl-heading">Scan your website</h2>
+          <h3 id="crawl-heading">Scan your website</h3>
           <p>
-            Operix follows the sitemap and links to readable pages on the same
-            public HTTPS host. Large sites scan in batches. You can pause and
-            resume later.
+            Enter a public HTTPS website. Operix follows its sitemap and
+            readable links on the same host.
           </p>
         </div>
         <form
@@ -405,6 +382,16 @@ export function KnowledgeBase({
                 : scanProgress.status}
           </p>
         )}
+        {error && !adding && !editing && (
+          <p className="kb-error" role="alert">
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p className="kb-notice" role="status">
+            {notice}
+          </p>
+        )}
         {scanning && (
           <button
             type="button"
@@ -430,8 +417,8 @@ export function KnowledgeBase({
               </button>
             ))}
         {crawls.length > 0 && (
-          <div className="kb-crawl-history">
-            <h3>Recent scans</h3>
+          <details className="kb-crawl-history">
+            <summary>Recent scans ({crawls.length})</summary>
             {crawls.map((run) => (
               <details key={run.id}>
                 <summary>
@@ -454,6 +441,7 @@ export function KnowledgeBase({
                             if (source) {
                               setSelected(source);
                               setEditing(false);
+                              setAdding(false);
                             }
                           }}
                         >
@@ -465,203 +453,259 @@ export function KnowledgeBase({
                 </ul>
               </details>
             ))}
-          </div>
+          </details>
         )}
+        <div className="kb-alternatives">
+          <div>
+            <button
+              type="button"
+              className="kb-secondary"
+              onClick={() => file.current?.click()}
+              disabled={busy || adding || editing}
+            >
+              <FileUp size={16} aria-hidden /> Upload file
+            </button>
+            <small>PDF, Word, CSV, Excel, text or Markdown · up to 1 MB</small>
+            <input
+              ref={file}
+              type="file"
+              accept=".pdf,.docx,.csv,.xlsx,.txt,.md"
+              onChange={upload}
+              hidden
+            />
+          </div>
+          <div>
+            <button
+              type="button"
+              className="kb-secondary"
+              disabled={busy || adding || editing}
+              onClick={() => {
+                setError("");
+                setNotice("");
+                setForm(blank());
+                setAdding(true);
+              }}
+            >
+              <Plus size={16} aria-hidden /> Add manually
+            </button>
+            <small>FAQs, products, services or business policies</small>
+          </div>
+        </div>
       </section>
-      {error && (
-        <p className="kb-error" role="alert">
-          {error}
+      {sources.length === 0 && !adding && (
+        <p className="kb-empty">
+          Saved sources will appear here after you add them.
         </p>
       )}
-      <div className="kb-layout">
-        <aside className="kb-sources">
-          <div className="kb-source-title">
-            <strong>Sources</strong>
-            <span>{sources.length}</span>
-          </div>
-          {sources.length ? (
-            (showAllSources ? sources : sources.slice(0, 15)).map((source) => (
-              <button
-                key={source.id}
-                className={
-                  selected?.id === source.id
-                    ? "kb-source selected"
-                    : "kb-source"
-                }
-                onClick={() => {
-                  setSelected(source);
-                  setEditing(false);
-                }}
-              >
-                <BookOpen size={16} />
-                <span>
-                  <strong>{source.title}</strong>
-                  <small>
-                    {source.kind} · {source.chunks}{" "}
-                    {source.chunks === 1 ? "chunk" : "chunks"}
-                  </small>
-                </span>
-              </button>
-            ))
-          ) : (
-            <p className="kb-empty">Add your first approved source.</p>
-          )}
-          {sources.length > 15 && (
-            <button
-              className="kb-secondary"
-              type="button"
-              onClick={() => setShowAllSources(!showAllSources)}
-            >
-              {showAllSources
-                ? "Show fewer sources"
-                : `Show all ${sources.length} sources`}
-            </button>
-          )}
-        </aside>
-        <section className="kb-work">
-          <div className="kb-choice">
-            <strong>
-              {editing
-                ? "Update source"
-                : selected
-                  ? selected.title
-                  : "Business information"}
-            </strong>
-            {selected && !editing && (
-              <button
-                className="kb-delete"
-                type="button"
-                onClick={remove}
-                disabled={busy}
-              >
-                <Trash2 size={16} aria-hidden="true" /> Delete source
-              </button>
-            )}
-          </div>
-          {!editing && selected ? (
-            <SourceOverview
-              source={selected}
-              onEdit={() => void edit(selected)}
-              onToggle={() => void toggleVisibility(selected)}
-              canShare={role === "owner"}
-              busy={busy}
-            />
-          ) : adding || editing ? (
-            <form className="kb-form" onSubmit={save}>
-              <div className="kb-kind-grid">
-                {kinds.map(([kind, label, Icon, description]) => (
-                  <button
-                    type="button"
-                    key={kind}
-                    className={form.kind === kind ? "chosen" : ""}
-                    onClick={() => setForm(blank(kind))}
-                  >
-                    <Icon size={17} />
-                    <strong>{label}</strong>
-                    <small>{description}</small>
-                  </button>
-                ))}
+      {(sources.length > 0 || adding) && (
+        <div className="kb-layout">
+          {sources.length > 0 && (
+            <aside className="kb-sources">
+              <div className="kb-source-title">
+                <strong>Saved sources</strong>
+                <span>{sources.length}</span>
               </div>
-              <label>
-                Title
-                <input
-                  required
-                  maxLength={160}
-                  value={form.title}
-                  onChange={(event) =>
-                    setForm({ ...form, title: event.target.value })
-                  }
-                  placeholder={
-                    form.kind === "faq"
-                      ? "Shipping questions"
-                      : "Name this source"
-                  }
-                />
-              </label>
-              {form.kind === "website" ? (
-                <label>
-                  Public HTTPS address
-                  <input
-                    required
-                    type="url"
-                    value={form.source_url ?? ""}
-                    onChange={(event) =>
-                      setForm({ ...form, source_url: event.target.value })
+              {(showAllSources ? sources : sources.slice(0, 15)).map(
+                (source) => (
+                  <button
+                    key={source.id}
+                    className={
+                      !adding && selected?.id === source.id
+                        ? "kb-source selected"
+                        : "kb-source"
                     }
-                  />
-                  <small className="kb-import-note">
-                    Imports readable text from this page only after
-                    public-network checks.
-                  </small>
-                </label>
-              ) : (
+                    onClick={() => {
+                      setSelected(source);
+                      setEditing(false);
+                      setAdding(false);
+                    }}
+                  >
+                    <BookOpen size={16} />
+                    <span>
+                      <strong>{source.title}</strong>
+                      <small>
+                        {source.agent_visible
+                          ? "Shared with website agents"
+                          : "Private to workspace"}
+                      </small>
+                    </span>
+                  </button>
+                ),
+              )}
+              {sources.length > 15 && (
+                <button
+                  className="kb-secondary"
+                  type="button"
+                  onClick={() => setShowAllSources(!showAllSources)}
+                >
+                  {showAllSources
+                    ? "Show fewer sources"
+                    : `Show all ${sources.length} sources`}
+                </button>
+              )}
+            </aside>
+          )}
+          <section className="kb-work">
+            <div className="kb-choice">
+              <h3>
+                {editing
+                  ? "Update source"
+                  : adding
+                    ? "Add a source"
+                    : selected
+                      ? selected.title
+                      : "Business information"}
+              </h3>
+              {selected && !editing && !adding && (
+                <button
+                  className="kb-delete"
+                  type="button"
+                  onClick={remove}
+                  disabled={busy}
+                >
+                  <Trash2 size={16} aria-hidden="true" /> Delete source
+                </button>
+              )}
+            </div>
+            {!editing && !adding && selected ? (
+              <SourceOverview
+                source={selected}
+                onEdit={() => void edit(selected)}
+                onToggle={() => void toggleVisibility(selected)}
+                canShare={role === "owner"}
+                busy={busy}
+              />
+            ) : adding || editing ? (
+              <form className="kb-form" onSubmit={save}>
+                {!editing && (
+                  <div className="kb-kind-grid">
+                    {kinds.map(([kind, label, Icon, description]) => (
+                      <button
+                        type="button"
+                        key={kind}
+                        className={form.kind === kind ? "chosen" : ""}
+                        aria-pressed={form.kind === kind}
+                        onClick={() =>
+                          setForm((current) => ({ ...current, kind }))
+                        }
+                      >
+                        <Icon size={17} />
+                        <strong>{label}</strong>
+                        <small>{description}</small>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <label>
-                  {form.kind === "faq"
-                    ? "Questions and answers"
-                    : "Verified content"}
-                  <textarea
+                  Title
+                  <input
+                    ref={sourceTitle}
                     required
-                    rows={10}
-                    maxLength={1_000_000}
-                    value={form.content}
+                    maxLength={160}
+                    value={form.title}
                     onChange={(event) =>
-                      setForm({ ...form, content: event.target.value })
+                      setForm({ ...form, title: event.target.value })
                     }
                     placeholder={
                       form.kind === "faq"
-                        ? "Q: What are your opening hours?\nA: We are open Monday–Saturday, 10am–7pm."
-                        : "Add only facts agents may share with customers."
+                        ? "Shipping questions"
+                        : "Name this source"
                     }
                   />
                 </label>
-              )}
-              {role === "owner" && (
-                <label className="kb-share-toggle">
-                  <input
-                    type="checkbox"
-                    checked={form.agent_visible ?? false}
-                    onChange={(event) =>
-                      setForm({ ...form, agent_visible: event.target.checked })
-                    }
-                  />
-                  Allow published website agents to use this source when
-                  answering visitors.
-                </label>
-              )}
-              <div className="kb-form-actions">
-                <button
-                  type="button"
-                  className="kb-secondary"
-                  onClick={() => {
-                    setEditing(false);
-                    setAdding(false);
-                    setForm(blank());
-                  }}
-                >
-                  Cancel
-                </button>
-                <button className="kb-primary" disabled={busy}>
-                  {busy ? (
-                    <LoaderCircle className="kb-spin" size={16} />
-                  ) : (
-                    <Check size={16} />
-                  )}{" "}
-                  {editing
-                    ? "Update and reindex"
-                    : form.kind === "website"
-                      ? "Import and index"
-                      : "Index source"}
-                </button>
-              </div>
-            </form>
-          ) : (
-            <p>
-              Scan your website, upload a file, or add a business fact to get
-              started.
-            </p>
-          )}
-        </section>
-      </div>
+                {form.kind === "website" ? (
+                  <label>
+                    Public HTTPS address
+                    <input
+                      required
+                      type="url"
+                      value={form.source_url ?? ""}
+                      onChange={(event) =>
+                        setForm({ ...form, source_url: event.target.value })
+                      }
+                    />
+                    <small className="kb-import-note">
+                      Imports readable text from this page only after
+                      public-network checks.
+                    </small>
+                  </label>
+                ) : (
+                  <label>
+                    {form.kind === "faq"
+                      ? "Questions and answers"
+                      : "Verified content"}
+                    <textarea
+                      required
+                      rows={10}
+                      maxLength={1_000_000}
+                      value={form.content}
+                      onChange={(event) =>
+                        setForm({ ...form, content: event.target.value })
+                      }
+                      placeholder={
+                        form.kind === "faq"
+                          ? "Q: What are your opening hours?\nA: We are open Monday–Saturday, 10am–7pm."
+                          : "Add only facts agents may share with customers."
+                      }
+                    />
+                  </label>
+                )}
+                {role === "owner" && (
+                  <label className="kb-share-toggle">
+                    <input
+                      type="checkbox"
+                      checked={form.agent_visible ?? false}
+                      onChange={(event) =>
+                        setForm({
+                          ...form,
+                          agent_visible: event.target.checked,
+                        })
+                      }
+                    />
+                    Allow published website agents to use this source when
+                    answering visitors.
+                  </label>
+                )}
+                {error && (
+                  <p className="kb-error" role="alert">
+                    {error}
+                  </p>
+                )}
+                <div className="kb-form-actions">
+                  <button
+                    type="button"
+                    className="kb-secondary"
+                    onClick={() => {
+                      setEditing(false);
+                      setAdding(false);
+                      setForm(blank());
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button className="kb-primary" disabled={busy}>
+                    {busy ? (
+                      <LoaderCircle className="kb-spin" size={16} />
+                    ) : (
+                      <Check size={16} />
+                    )}{" "}
+                    {editing
+                      ? "Save changes"
+                      : form.kind === "website"
+                        ? "Import and index"
+                        : "Save source"}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <p>
+                Scan your website, upload a file, or add a business fact to get
+                started.
+              </p>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }
@@ -680,45 +724,38 @@ function SourceOverview({
 }) {
   return (
     <div className="kb-overview">
-      <div className="kb-source-icon">
-        <BookOpen size={26} />
-      </div>
-      <p className="kb-eyebrow">{source.kind} source</p>
-      <h2>{source.title}</h2>
       <p>
-        Revision {source.revision} · {source.chunks} indexed{" "}
-        {source.chunks === 1 ? "chunk" : "chunks"} ·{" "}
-        {Math.max(1, Math.ceil(source.byte_size / 1024))} KB
+        {source.agent_visible
+          ? "Published website agents can use this source."
+          : "Only workspace editors can access this source."}
       </p>
       {source.source_url && (
         <a href={source.source_url} target="_blank" rel="noreferrer">
           View imported page
         </a>
       )}
-      <button className="kb-primary" onClick={onEdit}>
-        Update source
-      </button>
-      <p>
-        {source.agent_visible
-          ? "Available to published website agents"
-          : "Private to workspace editors"}
-      </p>
-      {canShare && (
+      <div className="kb-form-actions">
         <button
           type="button"
           className="kb-secondary"
-          onClick={onToggle}
+          onClick={onEdit}
           disabled={busy}
         >
-          {source.agent_visible
-            ? "Remove from website agent"
-            : "Share with website agent"}
+          Edit source
         </button>
-      )}
-      <small>
-        Updates replace this source’s index atomically. Customer agents use only
-        approved sources.
-      </small>
+        {canShare && (
+          <button
+            type="button"
+            className="kb-secondary"
+            onClick={onToggle}
+            disabled={busy}
+          >
+            {source.agent_visible
+              ? "Make private"
+              : "Share with website agents"}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

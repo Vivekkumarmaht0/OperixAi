@@ -6,12 +6,14 @@ import { Menu, X } from "lucide-react";
 export function NavigationDrawer({
   title,
   label = "Menu",
+  iconOnly = false,
   className = "",
   breakpoint,
   children,
 }: {
   title: string;
   label?: string;
+  iconOnly?: boolean;
   className?: string;
   breakpoint: number;
   children: ReactNode;
@@ -34,6 +36,7 @@ export function NavigationDrawer({
       <button
         type="button"
         className={`op-menu-trigger ${className}`}
+        aria-label={iconOnly ? label : undefined}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={id}
@@ -43,7 +46,7 @@ export function NavigationDrawer({
         }}
       >
         <Menu size={18} aria-hidden="true" />
-        {label}
+        {!iconOnly && label}
       </button>
       <dialog
         ref={dialog}

@@ -335,14 +335,6 @@
 .op-integrations {
   padding-block: var(--op-section-gap) var(--op-space);
 }
-.op-integration-heading {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  align-items: baseline;
-  margin-bottom: 14px;
-}
-.op-integration-heading h2,
 .op-integration-list {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -938,11 +930,6 @@
   }
   .op-integrations {
     padding-block: var(--op-section-gap) var(--op-space);
-  }
-  .op-integration-heading {
-    flex-wrap: wrap;
-    margin-bottom: 3px;
-    gap: 0 12px;
   }
   .op-integration-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));

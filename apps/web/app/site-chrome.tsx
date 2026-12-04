@@ -75,6 +75,7 @@ export async function SiteHeader() {
             </>
           )}
           <NavigationDrawer
+            iconOnly
             className="mobile-nav"
             title="Explore Operix AI"
             breakpoint={1024}

@@ -7,6 +7,7 @@ test("Agent Studio preview saves drafts, tests agents and preserves published ve
   await expect(
     page.getByRole("heading", { name: "Agent Studio", exact: true }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Continue to agent setup" }).click();
   await page.getByText("Advanced settings", { exact: true }).click();
   await page
     .getByLabel("Personality", { exact: true })

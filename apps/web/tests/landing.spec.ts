@@ -8,6 +8,16 @@ test("dashboard, chat, pricing and disclosures work with reduced motion", async 
   page.on("pageerror", (error) => failures.push(error.message));
   await page.goto("/");
   await expect(page).toHaveTitle("Operix AI · AI for business operations");
+  const integrations = page.getByRole("region", { name: "Integrations" });
+  await expect(integrations.getByRole("listitem")).toHaveText([
+    "WhatsApp Business",
+    "Website chat",
+    "Razorpay",
+    "Shopify",
+    "Google Workspace",
+  ]);
+  await expect(integrations.getByRole("heading")).toHaveCount(0);
+  await expect(integrations.getByRole("link")).toHaveCount(0);
   await page.getByRole("link", { name: "Try the demo" }).click();
   await expect(page).toHaveURL(/#product-demo$/);
   const dashboard = page.getByRole("region", {
