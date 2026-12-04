@@ -1,0 +1,15 @@
+.git
+.env
+.env.*
+**/node_modules
+**/.next
+**/__pycache__
+**/.venv
+**/.mypy_cache
+**/.ruff_cache
+**/.pytest_cache
+**/test-results
+**/.scratch
+**/.pnpm-store
+**/*.tsbuildinfo
+**/debug.log

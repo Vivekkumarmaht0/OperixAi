@@ -1,0 +1,166 @@
+.ori-launcher {
+  position: fixed;
+  inset: auto max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) auto;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  box-shadow: 0 3px 12px rgb(0 7 16 / 14%);
+}
+
+html:has(.ori-dialog[open]) {
+  overflow: hidden;
+}
+
+.ori-dialog {
+  position: fixed;
+  inset: auto max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) auto;
+  margin: 0;
+  padding: 0;
+  width: min(410px, calc(100% - 32px));
+  max-width: none;
+  border: 1px solid var(--mist);
+  border-radius: var(--control-radius, 12px);
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 12px 40px rgb(0 7 16 / 15%);
+}
+
+.ori-dialog::backdrop {
+  background: rgb(0 7 16 / 24%);
+}
+
+.ori-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  height: min(560px, calc(100dvh - 32px));
+}
+
+.ori-heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 16px;
+  border-color: var(--op-line);
+}
+
+.ori-heading div {
+  flex: 1;
+}
+
+.ori-heading h2 {
+  font-size: 19px;
+}
+
+.ori-heading p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.ori-heading button,
+.ori-form button {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+}
+
+.ori-heading button {
+  border-color: transparent;
+}
+
+.ori-transcript {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+}
+
+.ori-turn {
+  display: grid;
+  gap: 8px;
+}
+
+.ori-message {
+  max-width: 95%;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--fog);
+  color: var(--carbon);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.ori-message strong {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.ori-reply {
+  margin: 0;
+  color: inherit;
+  white-space: pre-line;
+}
+
+.ori-question {
+  justify-self: end;
+  background: var(--op-warm);
+}
+
+.ori-message a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+.ori-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 16px 12px;
+}
+
+.ori-prompts button {
+  min-height: 44px;
+  padding: 6px 11px;
+  border-color: var(--mist);
+  font-size: 13px;
+}
+
+.ori-prompts button:hover,
+.ori-heading button:hover {
+  background: var(--fog);
+}
+
+.ori-form {
+  margin: 0;
+  padding: 12px 16px;
+  gap: 6px;
+  border-top: 1px solid var(--op-line);
+}
+
+.ori-form > div {
+  display: flex;
+  gap: 8px;
+}
+
+.ori-form input {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+}
+
+@media (max-height: 400px) {
+  .ori-prompts {
+    display: none;
+  }
+}

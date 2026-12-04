@@ -1,0 +1,28 @@
+name: Foundation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve and build foundation
+        run: python3 scripts/local.py bootstrap
+      - name: Apply migration and start services
+        run: python3 scripts/local.py dev
+      - name: Lint, types, isolation, contracts and browser checks
+        run: python3 scripts/local.py check
+      - name: Scan dependencies and secrets
+        uses: aquasecurity/trivy-action@0.35.0
+        with:
+          scan-type: fs
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          skip-dirs: .git
+          skip-files: .env
+      - name: Stop CI services
+        if: always()
+        run: docker compose down

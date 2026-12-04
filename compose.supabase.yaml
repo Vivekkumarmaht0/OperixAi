@@ -1,0 +1,12 @@
+services:
+  api:
+    environment:
+      AUTH_MODE: supabase
+      DATABASE_URL: ${SUPABASE_DATABASE_URL:?Set the private operix_runtime connection URL}
+  web:
+    environment:
+      AUTH_MODE: supabase
+  migrate:
+    environment:
+      MIGRATION_DATABASE_URL: ${SUPABASE_MIGRATION_DATABASE_URL:?Set the private operix_migrate connection URL}
+      OPERIX_HOSTED_DATABASE: "true"

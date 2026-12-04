@@ -1,0 +1,122 @@
+name: operix-local
+x-api-build: &api-build
+  context: .
+  dockerfile: apps/api/Dockerfile
+x-app-env: &app-env
+  APP_ENV: ${APP_ENV:-local}
+  AUTH_MODE: ${AUTH_MODE:-sandbox}
+  BILLING_MODE: ${BILLING_MODE:-disabled}
+  WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+  SUPABASE_URL: ${SUPABASE_URL:-}
+x-api-env: &api-env
+  <<: *app-env
+  DATABASE_URL: postgresql+psycopg://operix_runtime:${RUNTIME_PASSWORD:?run local.py init}@db/operix
+  REDIS_URL: redis://redis:6379/0
+  INVITATION_SECRET: ${INVITATION_SECRET:?run local.py init}
+  SANDBOX_SIGNING_KEY: ${SANDBOX_SIGNING_KEY:-}
+  SANDBOX_OWNER_PASSWORD: ${SANDBOX_OWNER_PASSWORD:-}
+  SANDBOX_STAFF_PASSWORD: ${SANDBOX_STAFF_PASSWORD:-}
+  SUPABASE_AUDIENCE: ${SUPABASE_AUDIENCE:-authenticated}
+  SANDBOX_BILLING_SECRET: ${SANDBOX_BILLING_SECRET:-}
+  RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+  RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+  RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+  RAZORPAY_ACCOUNT_ID: ${RAZORPAY_ACCOUNT_ID:-}
+  RAZORPAY_TOTAL_COUNT: ${RAZORPAY_TOTAL_COUNT:-6}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
+  ERIX_FALLBACK_MODEL: ${ERIX_FALLBACK_MODEL:-gemini-3.5-flash-lite}
+services:
+  db:
+    image: pgvector/pgvector:0.8.2-pg16
+    environment:
+      POSTGRES_DB: operix
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run local.py init}
+      RUNTIME_PASSWORD: ${RUNTIME_PASSWORD:?run local.py init}
+      MIGRATION_PASSWORD: ${MIGRATION_PASSWORD:?run local.py init}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/init-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "operix"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7.4.8-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  storage:
+    image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: local-storage-admin
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?run local.py init}
+    volumes: ["objects:/data"]
+  migrate:
+    build: *api-build
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql+psycopg://operix_migrate:${MIGRATION_PASSWORD}@db/operix
+      # Used only by the explicit Razorpay test-plan provisioning command.
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+    depends_on:
+      db: {condition: service_healthy}
+  api:
+    build: *api-build
+    environment: *api-env
+    ports: ["127.0.0.1:8100:8100"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health/ready',timeout=4).read()"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  worker:
+    build: *api-build
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    command: ["celery","-A","app.workers.celery_app:app","worker","--loglevel=WARNING","--concurrency=1"]
+    depends_on:
+      redis: {condition: service_healthy}
+  web:
+    build: {context: ., dockerfile: apps/web/Dockerfile, target: web}
+    environment:
+      <<: *app-env
+      API_INTERNAL_URL: http://api:8100
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
+      PUBLIC_SUPPORT_EMAIL: ${PUBLIC_SUPPORT_EMAIL:-}
+      DEVELOPER_PREVIEW: ${DEVELOPER_PREVIEW:-false}
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/', {signal: AbortSignal.timeout(4000)}).then(r => { if (r.status !== 200) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  integration:
+    profiles: ["test"]
+    build: *api-build
+    environment:
+      <<: *api-env
+      TEST_MIGRATION_URL: postgresql+psycopg://operix_migrate:${MIGRATION_PASSWORD}@db/operix
+  browser:
+    profiles: ["test"]
+    network_mode: service:web
+    build: {context: ., dockerfile: apps/web/Dockerfile, target: browser}
+    environment:
+      BASE_URL: http://localhost:3000
+      SANDBOX_OWNER_PASSWORD: ${SANDBOX_OWNER_PASSWORD:-}
+      SANDBOX_STAFF_PASSWORD: ${SANDBOX_STAFF_PASSWORD:-}
+    depends_on:
+      web: {condition: service_healthy}
+volumes:
+  pgdata:
+  objects:
