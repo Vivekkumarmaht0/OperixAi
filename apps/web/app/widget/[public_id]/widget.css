@@ -22,6 +22,10 @@
 .widget-head strong,
 .widget-head small {
   display: block;
+  overflow-wrap: anywhere;
+}
+.widget-head > div {
+  min-width: 0;
 }
 .widget-head small {
   color: #60646c;
@@ -32,6 +36,7 @@
   border-radius: 10px;
   background: #15191e;
   position: relative;
+  flex: none;
 }
 .widget-mark::after {
   content: "";
@@ -88,6 +93,7 @@
 .widget-bottom form {
   display: flex;
   gap: 8px;
+  margin: 0;
 }
 .widget-bottom input {
   flex: 1;
@@ -120,7 +126,6 @@
   color: #60646c !important;
   font-size: 12px !important;
   padding: 0 0 10px !important;
-  text-decoration: underline;
 }
 .widget-lead {
   display: grid;
@@ -166,7 +171,6 @@
 }
 .widget-error-inline button {
   margin-left: 8px;
-  text-decoration: underline;
   border: 0;
   background: none;
   cursor: pointer;

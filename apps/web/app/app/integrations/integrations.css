@@ -2,36 +2,19 @@
   color: #15191e;
   max-width: 1200px;
   margin: auto;
-  padding: 10px 0 72px;
 }
 .ih-page * {
   box-sizing: border-box;
 }
-.ih-breadcrumb {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  color: #797d84;
-  font-size: 13px;
-  margin: 2px 0 28px;
-}
-.ih-breadcrumb a {
-  color: inherit;
-  text-decoration: none;
-}
-.ih-breadcrumb a:hover {
-  color: #ff5900;
-}
 .ih-hero {
   background: #15191e;
   color: white;
-  min-height: 235px;
   border-radius: 18px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   overflow: hidden;
-  padding: 38px 46px;
+  padding: clamp(18px, 2.8vw, 32px);
   gap: 24px;
 }
 .ih-eyebrow {
@@ -95,8 +78,8 @@
 .ih-layout {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
-  gap: 36px;
-  margin-top: 38px;
+  gap: var(--op-section-gap);
+  margin-top: var(--op-section-gap);
 }
 .ih-side {
   align-self: start;
@@ -154,7 +137,7 @@
 }
 .ih-main section {
   scroll-margin-top: 25px;
-  margin-bottom: 48px;
+  margin-bottom: var(--op-section-gap);
 }
 .ih-section-head {
   display: flex;
@@ -256,7 +239,7 @@
   gap: 4px;
 }
 .ih-feature-foot a:hover {
-  text-decoration: underline;
+  color: var(--op-orange-ink);
 }
 .ih-section-intro {
   color: #757a80;
@@ -432,7 +415,7 @@
     padding-bottom: 40px;
   }
   .ih-hero {
-    padding: 30px 24px;
+    padding: 20px;
     min-height: 200px;
   }
   .ih-hero-mark {

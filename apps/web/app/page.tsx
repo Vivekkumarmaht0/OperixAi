@@ -108,8 +108,8 @@ export default async function Home({
                 title="See how an agent could answer your customers."
                 id="op-chat-title"
               >
-                Try a sample stock question, a return policy or a request for a
-                person.
+                Watch a sample conversation, or ask about stock, returns or
+                speaking to a person.
               </SectionTitle>
               <p className="op-sample-note">
                 This scripted preview uses a fictional store.

@@ -23,17 +23,7 @@ export default function DeveloperDashboard() {
       preview
       workspace={workspace}
       workspaces={[workspace]}
-      setup={{
-        profile: false,
-        website: false,
-        sources: 0,
-        approvedSources: 0,
-        agents: 0,
-        testedAgents: 0,
-        publishedAgents: 0,
-        widgetAgent: null,
-        leads: 0,
-      }}
+      counts={{ sources: 0, approvedSources: 0, leads: 0 }}
       dashboard={{
         workspace_id: workspace.id,
         workspace_name: workspace.name,

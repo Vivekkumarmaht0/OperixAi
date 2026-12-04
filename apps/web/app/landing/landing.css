@@ -1,13 +1,13 @@
 .op-hero {
   background: var(--paper);
-  padding-block: clamp(48px, 6.5vw, 96px) 0;
+  padding-block: clamp(28px, 4vw, 52px) 0;
 }
 .op-hero-intro {
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
   align-items: end;
   gap: 32px;
-  margin-bottom: 40px;
+  margin-bottom: var(--op-section-gap);
 }
 .op-hero h1 {
   font-size: clamp(46px, 6.5vw, 86px);
@@ -120,7 +120,7 @@
   text-decoration: none;
 }
 .op-demo-caption a:hover {
-  text-decoration: underline;
+  color: var(--paper);
 }
 .op-demo-caption a:focus-visible,
 .op-final a:focus-visible {
@@ -333,7 +333,7 @@
 }
 
 .op-integrations {
-  padding-block: 46px 62px;
+  padding-block: var(--op-section-gap) var(--op-space);
 }
 .op-integration-heading {
   display: flex;
@@ -636,6 +636,28 @@
   gap: 8px;
   margin-top: 12px;
 }
+.op-chat-typing {
+  margin: 0;
+  color: var(--op-muted);
+  font-size: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .op-chat[data-waiting="true"] .op-chat-log {
+    opacity: 0;
+  }
+  .op-chat[data-opening="true"] .op-chat-log {
+    animation: op-sample-chat-in 240ms var(--op-ease) both;
+  }
+  .op-chat[data-opening="true"] .op-chat-turn > * {
+    animation: op-sample-chat-in 200ms var(--op-ease) both;
+  }
+}
+@keyframes op-sample-chat-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
 .op-chat-message small {
   color: #555761;
   font-size: 11px;
@@ -736,6 +758,9 @@
 .op-pricing {
   border-bottom: 1px solid var(--op-line);
 }
+.op-pricing + .op-faq {
+  padding-block-start: var(--op-section-gap);
+}
 .op-billing-tabs {
   display: inline-flex;
   gap: 3px;
@@ -794,7 +819,7 @@
   background: var(--op-warm);
 }
 .op-final-inner {
-  padding-block: clamp(46px, 7vw, 86px);
+  padding-block: var(--op-space);
   display: flex;
   justify-content: space-between;
   align-items: end;
@@ -834,9 +859,6 @@
   .op-faq {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
-  }
-  .op-hero-intro {
-    margin-bottom: 28px;
   }
   .op-hero h1 {
     font-size: clamp(42px, 9.3vw, 68px);
@@ -915,7 +937,7 @@
     height: 96px;
   }
   .op-integrations {
-    padding-block: 32px 46px;
+    padding-block: var(--op-section-gap) var(--op-space);
   }
   .op-integration-heading {
     flex-wrap: wrap;

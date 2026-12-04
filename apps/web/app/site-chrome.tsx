@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Brand } from "./brand";
 
 import { NavigationDrawer } from "./navigation-drawer";
+import { ScrollHeader } from "./scroll-header";
 import { SupportChat } from "./support-chat";
 
 const siteLinks = [
@@ -37,7 +38,7 @@ function SiteLinks({
 export async function SiteHeader() {
   const authenticated = (await headers()).get("x-operix-authenticated") === "1";
   return (
-    <header className="site-header">
+    <ScrollHeader>
       <div className="bar">
         <Brand />
         <nav className="desktop-nav" aria-label="Product">
@@ -76,7 +77,7 @@ export async function SiteHeader() {
           <NavigationDrawer
             className="mobile-nav"
             title="Explore Operix AI"
-            breakpoint={940}
+            breakpoint={1024}
           >
             <nav aria-label="Product">
               <SiteLinks links={productLinks} />
@@ -90,7 +91,7 @@ export async function SiteHeader() {
           </NavigationDrawer>
         </div>
       </div>
-    </header>
+    </ScrollHeader>
   );
 }
 

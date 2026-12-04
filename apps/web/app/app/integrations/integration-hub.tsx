@@ -132,11 +132,6 @@ export function IntegrationHub({
   const workspaceQuery = `?workspace=${encodeURIComponent(workspace.id)}`;
   return (
     <div className="ih-page">
-      <nav className="ih-breadcrumb" aria-label="Breadcrumb">
-        <Link href={`/app/dashboard${workspaceQuery}`}>Workspace</Link>
-        <span>/</span>
-        <span>Integrations</span>
-      </nav>
       <header className="ih-hero">
         <div>
           <p className="ih-eyebrow">

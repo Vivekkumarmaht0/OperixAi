@@ -29,6 +29,13 @@ test("dashboard, chat, pricing and disclosures work with reduced motion", async 
   const chat = page.getByRole("region", {
     name: "See how an agent could answer your customers.",
   });
+  const chatLog = chat.getByRole("log", { name: "Sample conversation" });
+  await chatLog.scrollIntoViewIfNeeded();
+  await expect(
+    chatLog.getByText(/This preview hasn’t contacted/),
+  ).toBeVisible();
+  await expect(chatLog).toHaveCSS("animation-name", "none");
+  await expect(chatLog.getByText("Preparing a reply…")).toHaveCount(0);
   await chat.getByRole("button", { name: "Black shirt in XL?" }).click();
   await expect(chat.getByText("Sample product catalogue")).toBeVisible();
   await chat
@@ -64,6 +71,31 @@ test("dashboard, chat, pricing and disclosures work with reduced motion", async 
   expect(failures).toEqual([]);
 });
 
+test("landing chat animates and loops until the visitor takes over", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const log = page.getByRole("log", { name: "Sample conversation" });
+  await expect(log.getByText("Sample product catalogue")).toHaveCount(0);
+  await log.scrollIntoViewIfNeeded();
+  await expect(log).toHaveCSS("animation-name", "op-sample-chat-in");
+  await expect(log.getByText("Preparing a reply…")).toBeVisible();
+  const catalogue = log.getByText("Sample product catalogue");
+  await expect(catalogue).toBeVisible();
+  await expect(log.getByText("Sample returns policy")).toBeVisible();
+  await expect(log.getByText(/This preview hasn’t contacted/)).toBeVisible();
+  await expect(catalogue).toHaveCount(0, { timeout: 6000 });
+  await expect(catalogue).toBeVisible();
+  const input = page.getByRole("textbox", { name: "Ask the sample assistant" });
+  await input.fill("Do you sell books?");
+  await input.press("Enter");
+  await expect(input).toHaveValue("");
+  await expect(log.getByText(/I don’t have that information/)).toBeVisible();
+  await expect(log.getByText("Sample product catalogue")).toHaveCount(0);
+  await expect(log).toHaveAttribute("aria-live", "polite");
+});
+
 test("landing fits narrow, tablet and desktop screens", async ({ page }) => {
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -82,6 +114,25 @@ test("landing fits narrow, tablet and desktop screens", async ({ page }) => {
         .getByRole("link", { name: "Explore plans" })
         .first(),
     ).toHaveAttribute("href", "/pricing");
+  }
+});
+
+test("public page content starts close to the navbar", async ({ page }) => {
+  for (const width of [360, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ["/", "/pricing", "/docs", "/login", "/register"]) {
+      await page.goto(path);
+      const header = page.getByRole("banner");
+      const heading = page.getByRole("heading", { level: 1 });
+      await expect(heading).toBeVisible();
+      const [nav, title] = await Promise.all([
+        header.boundingBox(),
+        heading.boundingBox(),
+      ]);
+      const gap = title!.y - (nav!.y + nav!.height);
+      expect(gap, `${path} at ${width}px`).toBeGreaterThanOrEqual(0);
+      expect(gap, `${path} at ${width}px`).toBeLessThanOrEqual(92);
+    }
   }
 });
 

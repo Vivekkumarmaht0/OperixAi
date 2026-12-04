@@ -2,6 +2,7 @@
 
 import { ArrowUp, Bot, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useSamplePlayback } from "../widget/use-sample-playback";
 
 const questions = [
   {
@@ -41,6 +42,9 @@ function answer(message: string) {
 }
 
 export function ChatDemo() {
+  const { preview, playing, step, stop } = useSamplePlayback(
+    questions.length * 2,
+  );
   const [input, setInput] = useState("");
   const [turns, setTurns] = useState<
     Array<{
@@ -52,15 +56,24 @@ export function ChatDemo() {
   >([]);
   const sequence = useRef(0);
   const transcript = useRef<HTMLDivElement>(null);
+  const sampleTurns = questions
+    .slice(0, Math.max(0, Math.ceil(step / 2)))
+    .map(({ prompt, reply, source }, index) => ({
+      id: -index - 1,
+      question: prompt,
+      reply: index * 2 + 1 < step ? reply : null,
+      source,
+    }));
 
   useEffect(() => {
     if (transcript.current)
       transcript.current.scrollTop = transcript.current.scrollHeight;
-  }, [turns]);
+  }, [turns, step, playing]);
 
   function send(question: string) {
     const text = question.trim().slice(0, 240);
     if (!text) return;
+    stop();
     const { reply, source } = answer(text);
     const id = sequence.current++;
     setTurns((previous) => [
@@ -76,7 +89,13 @@ export function ChatDemo() {
   }
 
   return (
-    <div className="op-chat">
+    <div
+      ref={preview}
+      className="op-chat"
+      data-opening={playing && step >= 0}
+      data-waiting={playing && step < 0}
+      onFocusCapture={stop}
+    >
       <div className="op-chat-head">
         <span className="op-chat-icon">
           <Bot size={20} />
@@ -91,6 +110,7 @@ export function ChatDemo() {
           aria-label="Reset sample conversation"
           title="Reset conversation"
           onClick={() => {
+            stop();
             setTurns([]);
             setInput("");
           }}
@@ -102,21 +122,26 @@ export function ChatDemo() {
         className="op-chat-log"
         ref={transcript}
         role="log"
+        aria-live={playing ? "off" : "polite"}
         aria-label="Sample conversation"
         tabIndex={0}
       >
         <p className="op-chat-message">{greeting}</p>
-        {turns.map((turn) => (
+        {(playing ? sampleTurns : turns).map((turn) => (
           <div className="op-chat-turn" key={turn.id}>
             <p className="op-chat-message op-chat-user">
               <span className="op-sr-only">You: </span>
               {turn.question}
             </p>
-            <div className="op-chat-message">
-              <span className="op-sr-only">Assistant: </span>
-              {turn.reply}
-              {turn.source && <small>{turn.source}</small>}
-            </div>
+            {turn.reply ? (
+              <div className="op-chat-message">
+                <span className="op-sr-only">Assistant: </span>
+                {turn.reply}
+                {turn.source && <small>{turn.source}</small>}
+              </div>
+            ) : (
+              <p className="op-chat-typing">Preparing a reply…</p>
+            )}
           </div>
         ))}
       </div>

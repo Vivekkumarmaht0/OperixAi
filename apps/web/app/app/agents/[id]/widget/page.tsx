@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { PrivatePage, requireSession } from "../../../../session";
 import { planId } from "../../../../routes";
 import { WidgetInstall } from "./widget-install";
+import { WidgetPreview } from "./widget-preview";
 
 export default async function WidgetInstallPage({
   params,
@@ -24,6 +25,11 @@ export default async function WidgetInstallPage({
     client.getWidgetDeployment(workspaceId, id),
     client.getBusinessProfile(workspaceId).catch(() => null),
   ]);
+  const published = studio.versions.find(
+    (version) => version.id === studio.published_version,
+  );
+  const display = published?.config ?? studio.config;
+  const website = profile?.website_url ?? null;
   return (
     <PrivatePage
       back={{
@@ -33,20 +39,32 @@ export default async function WidgetInstallPage({
     >
       <div className="op-widget-install">
         <span className="eyebrow">Website channel</span>
-        <h1>Install {studio.config.name} on your website.</h1>
+        <h1>Install {display.name} on your website.</h1>
         <p>
           Publish the agent, connect your public HTTPS website in your business
           profile, then add one script to your site.
         </p>
-        <WidgetInstall
-          workspace={workspaceId}
-          agent={id}
-          published={Boolean(studio.published_version)}
-          canDeploy={workspace.role === "owner"}
-          website={profile?.website_url ?? null}
-          initial={deployment}
-          origin={process.env.WEB_ORIGIN ?? ""}
-        />
+        <div className="op-widget-install-layout">
+          <WidgetPreview
+            website={website}
+            demo={{
+              agent_name: display.name,
+              greeting: display.greeting ?? "Hello! How can I help you today?",
+              fallback:
+                display.fallback_message ??
+                "I don’t have that information yet.",
+            }}
+          />
+          <WidgetInstall
+            workspace={workspaceId}
+            agent={id}
+            published={Boolean(studio.published_version)}
+            canDeploy={workspace.role === "owner"}
+            website={website}
+            initial={deployment}
+            origin={process.env.WEB_ORIGIN ?? ""}
+          />
+        </div>
       </div>
     </PrivatePage>
   );

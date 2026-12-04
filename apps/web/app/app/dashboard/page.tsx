@@ -6,15 +6,9 @@ import { checkoutPath, planId, settingsPath } from "../../routes";
 import { requireSession } from "../../session";
 import { BusinessOverview } from "./overview";
 
-export type DashboardSetup = {
-  profile: boolean | null;
-  website: boolean | null;
+export type DashboardCounts = {
   sources: number | null;
   approvedSources: number | null;
-  agents: number | null;
-  testedAgents: number | null;
-  publishedAgents: number | null;
-  widgetAgent: string | null;
   leads: number | null;
 };
 
@@ -68,56 +62,18 @@ export default async function DashboardPage({
       </AccessPage>
     );
   }
-  let setup: DashboardSetup | null = null;
+  let counts: DashboardCounts | null = null;
   if (workspace.role === "owner") {
-    const [profile, sources, agents, leads] = await Promise.allSettled([
-      client.getBusinessProfile(workspace.id),
+    const [sources, leads] = await Promise.allSettled([
       client.listKnowledge(workspace.id),
-      client.listAgents(workspace.id),
       client.listWidgetLeads(workspace.id),
     ]);
-    const registered = agents.status === "fulfilled" ? agents.value : [];
-    const published = await Promise.allSettled(
-      registered.map((agent) => client.getAgentStudio(workspace.id, agent.id)),
-    );
-    const publishedIds = published.flatMap((result) =>
-      result.status === "fulfilled" && result.value.published_version
-        ? [result.value.id]
-        : [],
-    );
-    const testedAgents = published.filter(
-      (result) =>
-        result.status === "fulfilled" && result.value.performance.completed > 0,
-    ).length;
-    const deployments = await Promise.allSettled(
-      publishedIds.map((agent) =>
-        client.getWidgetDeployment(workspace.id, agent),
-      ),
-    );
-    setup = {
-      profile:
-        profile.status === "fulfilled"
-          ? Boolean(profile.value.completed_at)
-          : null,
-      website:
-        profile.status === "fulfilled"
-          ? Boolean(profile.value.website_url)
-          : null,
+    counts = {
       sources: sources.status === "fulfilled" ? sources.value.length : null,
       approvedSources:
         sources.status === "fulfilled"
           ? sources.value.filter((source) => source.agent_visible).length
           : null,
-      agents: agents.status === "fulfilled" ? agents.value.length : null,
-      testedAgents: agents.status === "fulfilled" ? testedAgents : null,
-      publishedAgents:
-        agents.status === "fulfilled" ? publishedIds.length : null,
-      widgetAgent:
-        deployments.flatMap((result, index) =>
-          result.status === "fulfilled" && result.value?.enabled
-            ? [publishedIds[index]]
-            : [],
-        )[0] ?? null,
       leads: leads.status === "fulfilled" ? leads.value.length : null,
     };
   }
@@ -126,7 +82,7 @@ export default async function DashboardPage({
       dashboard={dashboard}
       workspace={workspace}
       workspaces={workspaces}
-      setup={setup}
+      counts={counts}
     />
   );
 }

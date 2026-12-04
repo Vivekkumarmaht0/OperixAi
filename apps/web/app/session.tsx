@@ -57,7 +57,7 @@ export function PrivatePage({
       <PrivateHeader />
       <main id="main" className="op-wrap op-interior">
         {back && (
-          <Link href={back.href} className="op-text-link">
+          <Link href={back.href} className="op-text-link op-back-link">
             <ArrowLeft size={16} aria-hidden="true" /> {back.label}
           </Link>
         )}

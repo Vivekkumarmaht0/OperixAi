@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -111,7 +110,6 @@ export function WorkflowStudio({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const active = workflows.find((item) => item.id === selected);
-  const workspaceQuery = `?workspace=${encodeURIComponent(workspace)}`;
 
   async function request(method: string, payload?: object, view = "") {
     const response = await fetch(
@@ -238,11 +236,6 @@ export function WorkflowStudio({
 
   return (
     <div className="wf-page">
-      <nav className="wf-breadcrumb" aria-label="Breadcrumb">
-        <Link href={`/app/dashboard${workspaceQuery}`}>Workspace</Link>
-        <span>/</span>
-        <span>Automation</span>
-      </nav>
       <header className="wf-hero">
         <div>
           <p className="wf-eyebrow">

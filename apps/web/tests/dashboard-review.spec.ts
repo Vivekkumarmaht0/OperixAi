@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("local review dashboard explains the agent path without sample metrics", async ({
+test("local review dashboard opens directly to workspace metrics", async ({
   page,
 }) => {
   const response = await page.goto("/dev/dashboard");
@@ -12,19 +12,15 @@ test("local review dashboard explains the agent path without sample metrics", as
   await expect(
     page.getByRole("link", { name: "Orders", exact: true }),
   ).toHaveCount(0);
-  const guide = page.getByRole("dialog");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Take the guided tour")).toHaveCount(0);
   await expect(
-    guide.getByRole("heading", { name: "Describe your business" }),
+    page.getByRole("region", { name: "Live workspace counts" }),
   ).toBeVisible();
-  await guide.getByRole("button", { name: "Next" }).click();
   await expect(
-    guide.getByRole("heading", { name: "Bring in business knowledge" }),
+    page.getByRole("link", { name: "Open Agent Studio" }),
   ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(guide).toBeHidden();
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.getByRole("button", { name: "Take the guided tour" }).click();
-  await expect(guide).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(360);

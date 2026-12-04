@@ -197,7 +197,6 @@ button {
 }
 .text {
   background: transparent;
-  text-decoration: underline;
   padding: 4px;
 }
 .feedback {
@@ -229,8 +228,6 @@ nav a {
 }
 nav a[aria-current] {
   background: var(--fog);
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 summary {
   font-weight: 600;
@@ -310,21 +307,31 @@ dd:first-letter {
   gap: 16px;
   padding-inline: clamp(20px, 4vw, 48px);
 }
-.site-header nav a:hover,
-.site-footer nav a:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+.site-header nav a:hover {
+  background: var(--fog);
 }
 .site-header .desktop-nav {
+  align-items: center;
+  flex-wrap: nowrap;
   justify-content: center;
-  gap: 0;
+  gap: 4px;
 }
 .desktop-nav details {
   position: relative;
   margin: 0;
 }
+.desktop-nav > a,
 .desktop-nav summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
   padding: 8px 12px;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+.desktop-nav summary:hover,
+.desktop-nav details[open] > summary {
+  background: var(--fog);
 }
 .site-dropdown,
 .mobile-nav nav {
@@ -352,10 +359,6 @@ dd:first-letter {
   border-radius: 12px;
   font-weight: 600;
   text-decoration: none;
-}
-.site-button:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .marketing-grid {
   display: grid;
@@ -406,11 +409,10 @@ dd:first-letter {
 .op-onboarding {
   max-width: 1080px;
   margin: 0 auto;
-  padding-block: clamp(28px, 5vw, 72px);
 }
 .op-onboarding-intro {
   max-width: 680px;
-  margin-bottom: 40px;
+  margin-bottom: var(--op-section-gap);
 }
 .op-onboarding-intro h1 {
   font-size: clamp(36px, 5vw, 64px);
@@ -425,7 +427,7 @@ dd:first-letter {
 .op-onboarding-layout {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
-  gap: 48px;
+  gap: var(--op-section-gap);
   align-items: start;
 }
 .op-onboarding-steps {
@@ -459,13 +461,13 @@ dd:first-letter {
 }
 .op-onboarding-form {
   min-width: 0;
-  padding: clamp(24px, 4vw, 48px);
+  padding: clamp(18px, 3vw, 32px);
   border: 1px solid var(--mist);
   border-radius: 20px;
   background: white;
 }
 .op-onboarding-form-head {
-  margin-bottom: 28px;
+  margin-bottom: 18px;
 }
 .op-onboarding-form-head span {
   color: var(--ember);
@@ -498,14 +500,13 @@ dd:first-letter {
   gap: 12px;
   align-items: center;
   flex-wrap: wrap;
-  margin-top: 32px;
+  margin-top: 20px;
 }
 .op-onboarding-skip {
   border: 0;
   padding: 10px;
   background: transparent;
   color: var(--graphite);
-  text-decoration: underline;
   cursor: pointer;
 }
 .op-profile-saved {
@@ -519,17 +520,12 @@ dd:first-letter {
 .op-widget-install {
   max-width: 980px;
   margin: 0 auto;
-  padding: 48px 0;
-}
-.op-widget-install > a {
-  display: inline-block;
-  margin-bottom: 32px;
 }
 .op-widget-install h1 {
   font-size: clamp(32px, 4vw, 54px);
   line-height: 1.1;
   letter-spacing: -0.04em;
-  margin: 12px 0;
+  margin: 8px 0 10px;
 }
 .op-widget-install > p {
   color: var(--graphite);
@@ -619,9 +615,9 @@ dd:first-letter {
   margin: 0;
 }
 .skip:focus {
-  z-index: 3;
+  z-index: 12;
 }
-@media (max-width: 940px) {
+@media (max-width: 1024px) {
   .site-header .desktop-nav,
   .site-header .desktop-cta {
     display: none;

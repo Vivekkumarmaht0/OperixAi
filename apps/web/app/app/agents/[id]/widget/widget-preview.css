@@ -1,0 +1,122 @@
+.op-widget-install-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--op-section-gap);
+  margin-top: var(--op-section-gap);
+}
+
+.op-widget-install-layout .op-widget-steps {
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 0;
+}
+
+.op-widget-preview > p {
+  margin: 8px 0 16px;
+  font-size: 14px;
+}
+
+.op-widget-browser {
+  overflow: hidden;
+  border: 1px solid var(--op-line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.op-widget-address {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--op-line);
+  background: var(--fog);
+  color: var(--graphite);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.op-widget-stage {
+  position: relative;
+  display: grid;
+  align-items: end;
+  justify-items: end;
+  min-height: 520px;
+  padding: clamp(12px, 2vw, 20px);
+}
+
+.op-widget-page-placeholder {
+  position: absolute;
+  inset: 32px 20px auto;
+  display: grid;
+  gap: 12px;
+}
+
+.op-widget-page-placeholder > div {
+  background: var(--fog);
+  border-radius: 6px;
+  height: 12px;
+  width: 55%;
+}
+
+.op-widget-page-placeholder > div:first-child {
+  height: 30px;
+  width: 44%;
+}
+
+.op-widget-page-placeholder > div:last-child {
+  width: 36%;
+}
+
+.op-widget-launcher-demo {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 380px);
+  font:
+    14px system-ui,
+    sans-serif;
+}
+
+.op-widget-launcher-demo > button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.op-widget-chat-preview {
+  margin-bottom: 12px;
+  overflow: hidden;
+  border: 1px solid #ddd;
+  border-radius: 18px;
+  box-shadow: 0 20px 60px #0003;
+}
+
+.op-widget-chat-preview .widget-shell {
+  height: 420px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .op-widget-chat-preview[data-autoplay="true"] {
+    transform-origin: bottom right;
+    animation: op-widget-panel-in 240ms var(--op-ease) both;
+  }
+
+  .op-widget-chat-preview :is(.op-widget-demo-turn, .widget-typing) {
+    animation: op-widget-message-in 200ms var(--op-ease) both;
+  }
+}
+
+@keyframes op-widget-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@keyframes op-widget-message-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (max-width: 820px) {
+  .op-widget-install-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

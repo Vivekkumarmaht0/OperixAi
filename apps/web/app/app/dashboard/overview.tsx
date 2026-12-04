@@ -27,10 +27,9 @@ import type {
   PaidDashboard,
   Workspace,
 } from "../../../../../packages/contracts/client";
-import type { DashboardSetup } from "./page";
+import type { DashboardCounts } from "./page";
 import { signOut } from "../../actions";
 import { Brand } from "../../brand";
-import { GuidedTour, tourSteps } from "./guided-tour";
 import "./overview.css";
 
 import { NavigationDrawer } from "../../navigation-drawer";
@@ -68,13 +67,13 @@ export function BusinessOverview({
   dashboard,
   workspace,
   workspaces,
-  setup,
+  counts,
   preview = false,
 }: {
   dashboard: PaidDashboard;
   workspace: Workspace;
   workspaces: Workspace[];
-  setup?: DashboardSetup | null;
+  counts?: DashboardCounts | null;
   preview?: boolean;
 }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -84,9 +83,6 @@ export function BusinessOverview({
     preview && ["dashboard", "ai-workspace", "agents"].includes(service)
       ? `/dev/${service}`
       : `/app/${service}?workspace=${workspace.id}`;
-  const next = setup
-    ? tourSteps(setup, workspace.id).find((item) => !item.done)
-    : null;
   const metrics = [
     {
       label: "Active AI agents",
@@ -98,17 +94,17 @@ export function BusinessOverview({
     },
     {
       label: "Knowledge sources",
-      value: setup?.sources ?? null,
+      value: counts?.sources ?? null,
       detail: "Indexed workspace content",
     },
     {
       label: "Approved sources",
-      value: setup?.approvedSources ?? null,
+      value: counts?.approvedSources ?? null,
       detail: "Available to website agents",
     },
     {
       label: "Website leads",
-      value: setup?.leads ?? null,
+      value: counts?.leads ?? null,
       detail: "Consented visitor enquiries",
     },
   ];
@@ -286,8 +282,7 @@ export function BusinessOverview({
               <p className="db-eyebrow">Your workspace</p>
               <h1>Welcome to {workspace.name}</h1>
               <p>
-                Set up a grounded website agent, then watch real activity appear
-                here.
+                Manage your website agents and review recent business activity.
               </p>
             </div>
             {canManage && (
@@ -297,40 +292,6 @@ export function BusinessOverview({
               </Link>
             )}
           </div>
-          {setup && (
-            <section className="db-review" aria-labelledby="db-review-title">
-              <div>
-                <p className="db-eyebrow">Your first agent</p>
-                <h2 id="db-review-title">
-                  From business information to a working website assistant.
-                </h2>
-                <p>
-                  Follow the guide once, then return whenever you need to update
-                  your agent.
-                </p>
-                <GuidedTour setup={setup} workspace={workspace.id} />
-              </div>
-              {next ? (
-                <Link className="db-next-step" href={next.href}>
-                  <span>Next step</span>
-                  <strong>{next.title}</strong>
-                  <small>{next.instruction}</small>
-                  <span className="db-next-link">
-                    {next.action} <ArrowRight size={16} />
-                  </span>
-                </Link>
-              ) : (
-                <div className="db-next-step">
-                  <span>Setup complete</span>
-                  <strong>Your website agent is ready to review.</strong>
-                  <small>
-                    Open Agent Studio to update and republish it as your
-                    business changes.
-                  </small>
-                </div>
-              )}
-            </section>
-          )}
           <section className="db-metrics" aria-label="Live workspace counts">
             {metrics.map((metric) => (
               <article className="db-metric" key={metric.label}>
