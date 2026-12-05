@@ -26,4 +26,4 @@ The web app serves Inter 4.1 locally. The bundled font license is in [OFL.txt](.
 
 The landing page uses fictional data for the dashboard and a scripted, browser-only assistant. Its pricing tabs and plan links use published catalog records.
 
-See the [hosted test setup](../README.md#configure-hosted-authentication-and-test-checkout) for provider settings. Platform administrator roles and auditing belong to the administration milestone. Contact details and legal footer destinations require operator-provided values or approved policies.
+See the [hosted test setup](development.md#configure-hosted-authentication-and-test-checkout) for provider settings. Platform administrator roles and auditing belong to the administration milestone. Contact details and legal footer destinations require operator-provided values or approved policies.

@@ -1,94 +1,26 @@
 # Operix AI
 
-Business onboarding at `/onboarding` saves a resumable, owner-only profile for the selected workspace. It collects the business name, website, industry, description, contact details, offerings, customers, goals, language and hours; only the name is required. Saving the name also renames the workspace. Progress uses an optimistic revision so an old tab cannot overwrite newer details. Completing onboarding opens the selected checkout plan or public pricing. Paid users continue to the dashboard. The profile is stored in PostgreSQL by migration `0012_business_profiles`, protected by forced row-level security. Owners can revisit an incomplete profile with `/onboarding?workspace=<workspace UUID>` and edit a completed one at `/app/business`.
+Operix AI helps businesses build a custom AI assistant for their website. The assistant uses information you approve to answer common customer questions. Visitors who want a follow-up can share their contact details and enquiry, and your team can review those leads in one workspace.
 
-Agent Studio at `/app/agents` supports personality, instructions, model and language selection, greetings, fallback responses and an explicit tool allowlist. Owners and managers can use **Improve with AI** for a Gemini suggestion based on the current name, personality and instructions. Suggestions are limited to 10 per workspace per minute and become draft edits only when accepted. Owners and managers can save revisioned drafts, test with Gemini and indexed workspace sources, publish immutable versions, and pause or activate agents within their plan cap. Publishing selects the current configuration in the workspace registry. Playground tests use simulated profile/handoff tools, record latency and token usage, and are limited to 10 tests per workspace per minute. They do not consume the customer reply allowance. The editor shows up to 50 published versions. Recent tests opens with three runs and See more reveals up to 10. On a Gemini server error the playground tries the other supported model once. Workspace owners can delete an agent from Studio. Deletion disables the agent and its widget, releases its active slot, and preserves historical records.
+![Operix AI landing page with the headline “Your business, ready to answer” and a dashboard preview using illustrative business data.](docs/operix-hero.png)
 
-The local developer preview at `/dev/agents` supports simulated editing, publishing, testing and monitoring without sign-in. It uses the same local-only guard as the dashboard preview.
+## Who it’s for
 
-**Ori** is the public help chatbot in the Operix website footer area. It answers common setup, pricing, account and integration questions from curated topics and links to the relevant page. It works without sign-in or provider keys, and its conversation stays in the browser for the current page visit.
+- **Retailers and online stores** that regularly answer questions about products, delivery policies, and returns.
+- **Service businesses** that want to explain what they offer, share their hours, and capture enquiries.
+- **Business owners and small customer support teams** that want to give visitors quick answers and spend more time on conversations that need a person.
 
-**Erix** is the Operix assistant at `/app/ai-workspace` for eligible workspace owners. It answers product questions, helps owners draft instructions, greetings and test prompts, and uses workspace setup progress to suggest the next step. Erix can report agent status and reply usage, using headings, lists or tables when they improve readability. Replies and reports cite the data source and show relevant dates or reporting periods without clock timestamps. Owners can explicitly confirm agent creation, pause or activation, with authorization and capacity rechecked on the server. After creation, the conversation links to the new draft in Agent Studio. For publishing, billing, knowledge and team management, Erix guides owners to the relevant screen.
+## How it works
 
-Erix uses `GEMINI_API_KEY` and `GEMINI_MODEL` on the API server. If a model times out, becomes unavailable or returns invalid output, Erix tries `ERIX_FALLBACK_MODEL` once using the same context and turn. Each attempt is limited to 17 seconds. A completed answer uses one workspace reply. If both attempts fail, the reservation is released and the customer can retry. Model failover uses the same Google project. Provider-wide outages or project-wide limits can affect both models. From Recent chats, owners can rename, download, or delete their own conversations. Deletion clears saved messages and preserves a minimal deletion marker to prevent replay. Confirmed workspace changes remain in effect. Confirmable actions expire after 15 minutes.
+1. **Add your business knowledge.** Set up your business profile, scan your website, upload documents, or enter FAQs and policies by hand. Choose what your website assistant may share.
+2. **Build and test your assistant.** In Agent Studio, set its name, greeting, tone, and instructions. Use the Playground to try real customer questions before publishing.
+3. **Put it on your website.** Publish the assistant, preview the chat widget, and install it on your site.
+4. **Follow up on enquiries.** Review the contact details and messages visitors chose to share in Leads. Use the dashboard to track setup progress and see how many agents, knowledge sources, and leads your workspace has.
 
-The local `/dev/ai-workspace` preview uses scripted responses and in-memory conversation history. It shares the development guard used by the dashboard preview. Live Gemini and persistent history require a signed-in, eligible workspace owner.
+## Meet Erix
 
-Agent Studio opens on a welcome screen. Select an existing agent in the sidebar or create an assistant to open **Business knowledge** before configuring and testing it. Business knowledge supports public HTTPS websites, document uploads up to 1 MB, and manually entered facts. The old Knowledge Base URL opens the knowledge tab directly. Website scans follow sitemap indexes and discovered same-host page links without a total page-count limit. Each batch commits its progress, and the owner or manager who started it can resume it from Studio. Scan progress advances while the app is open. Public HTTPS, robots.txt, per-resource time and size limits, and redirect restrictions still apply. Sources are private by default. Owners can explicitly approve a scan's new or updated sources for website agents, or review and share individual sources after import.
+Erix is your assistant inside Operix AI. Ask it how to set up your website assistant, draft a greeting or instructions, or check agent status and reply usage.
 
-## First website-agent milestone
+## Plans
 
-A paid workspace owner can complete the profile, scan its HTTPS website, upload a document, create and test an agent, and publish it. On the published agent's **Install website widget** page, enable the website deployment and copy the script. The widget accepts the website origin from the business profile; update and refresh deployment if that domain changes. Install the script on that HTTPS site. A visitor can ask about approved business sources and, after starting a conversation, explicitly consent to send their name, email and enquiry. The owner or manager sees those real lead records at `/app/leads`. The dashboard shows setup progress and stored lead count. Widget replies consume the workspace's paid reply allowance. If no approved source matches, the configured fallback response is shown. The widget does not send messages to WhatsApp or email.
-
-The installation page previews the launcher and chat panel with the published agent’s name and greeting. The panel opens when the preview comes into view and loops through a sample conversation. With reduced motion enabled, it displays the sample without looping. Close the chat or type a message to stop autoplay. The preview runs in the browser without opening a live widget session or using the reply allowance.
-
-The widget ID is public; the visitor session token is kept in the iframe and only its hash is stored in PostgreSQL. Session access, messages and leads are restricted by forced RLS, workspace membership and the approved website origin. This pilot uses bounded text chunks and lexical retrieval. Website scans are resumable and use the open Agent Studio page to request each batch. Embeddings, background scheduling, LLM extraction review, connected application ingestion, cross-session conversation history, automatic lead qualification and staff handover delivery remain to be built. A handover request opens the consented contact form. The published website must allow the Operix script and iframe in its Content Security Policy. Use `WEB_ORIGIN` set to the actual public HTTPS Operix web origin for a production installation snippet; localhost snippets work only for local development. Gemini responses require a backend `GEMINI_API_KEY`. The integration tests use a fake provider, so a live website/Gemini deployment still needs a browser acceptance check.
-
-For dashboard UI testing, set `DEVELOPER_PREVIEW=true` in your local `.env`, rebuild the web service, and open `http://localhost:3000/dev/dashboard`. This uses the current dashboard component with a labeled sample workspace and requires `APP_ENV=local` and a loopback HTTP `WEB_ORIGIN`. It creates no workspace or subscription and returns 404 when disabled or outside the local environment.
-
-The paid Business Dashboard at `/app/dashboard` shows agent, source and lead counts, activity and subscription alerts. Open Agent Studio to build or publish an agent. The local developer preview shows the dashboard layout without business data.
-
-Operix AI is a multi-tenant business workspace. The M0 foundation includes local sign-in, workspace creation and switching, owner-managed invitations and member access, and a workspace audit history.
-
-## Run the local sandbox
-
-Use Python 3.12 or 3.13 and a running Docker engine with Compose v2 and Linux containers. On Windows, start Docker Desktop, verify that `docker info` and `docker compose version` succeed, and run these commands in PowerShell from the repository root.
-
-```powershell
-python scripts/local.py bootstrap
-python scripts/local.py dev
-```
-
-Bootstrap creates `.env` on first use, generates any missing dependency lockfiles, and builds the API and web images. Dependency resolution and image pulls need registry access. To preserve the same dependency graph across machines, include the generated `apps/api/uv.lock` and `apps/web/pnpm-lock.yaml` in version control.
-
-Open `http://localhost:3000` for the public site or `http://localhost:3000/login` to sign in. In sandbox mode, use `owner@example.com` with `SANDBOX_OWNER_PASSWORD` or `staff@example.com` with `SANDBOX_STAFF_PASSWORD`. Sign-in opens the dashboard for an eligible subscription. Other customers land on `/app` or resume their selected checkout. First sign-in provisions the underlying account automatically. Use the `localhost` address so browser form submissions match `WEB_ORIGIN`.
-
-In account settings, the owner can open **Invite a team member** and generate a code for `staff@example.com`. In a private window, sign in as staff and use **Join with an invitation**. The code works once for the invited account within 48 hours. Share it privately.
-
-Compose runs the database migration before the API starts. API health endpoints are available at `http://localhost:8100/health/live` and `http://localhost:8100/health/ready`. Readiness checks PostgreSQL, the restricted runtime role, and Redis. Run `docker compose down` to stop the stack and retain its local data volumes.
-
-## Verify changes
-
-| Command | What it runs |
-| --- | --- |
-| `python scripts/local.py lint` | Ruff, ESLint and formatting checks |
-| `python scripts/local.py typecheck` | mypy and TypeScript |
-| `python scripts/local.py test` | OpenAPI client drift, API tests, and isolation checks against local PostgreSQL and Redis |
-| `python scripts/local.py e2e` | Playwright against the local web and API stack |
-| `python scripts/local.py check` | All four checks above |
-| `python scripts/local.py contracts` | Rebuild the API image and regenerate the TypeScript client from FastAPI OpenAPI |
-
-Run the tests against a local Compose stack in `sandbox` auth mode. If your `.env` selects Supabase, set `AUTH_MODE=sandbox` in the shell before running the checks. Clear the shell override and run `python scripts/local.py dev` to return the running app to Supabase. The checks build images from the current source, and the tests create disposable workspaces and users in the local database. Commands are also available as Makefile targets on systems with `make` installed.
-
-## Configure hosted authentication and test checkout
-
-For a new Supabase PostgreSQL database, apply `supabase/migrations/20261202000100_operix_roles.sql` as the project database administrator. Set separate passwords for `operix_runtime` and `operix_migrate` using psql's interactive `\password` command. Use TLS direct or session-pooler DSNs in SQLAlchemy's `postgresql+psycopg://` format with `sslmode=require`. Set `SUPABASE_DATABASE_URL` for the runtime role and `SUPABASE_MIGRATION_DATABASE_URL` for the migration role. Keep the operix schema private. Run `docker compose -f compose.yaml -f compose.supabase.yaml run --rm migrate` to install the application schema, then start the stack with both Compose files. FastAPI verifies Supabase identities and processes Razorpay webhooks against this database. Existing local subscriptions and provider plan mappings require a separate data transfer before switching a populated installation.
-
-Use a separate Supabase development project with email/password signup, email confirmation and asymmetric ES256 or RS256 JWT signing enabled. Set `AUTH_MODE=supabase`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_AUDIENCE=authenticated`, and `WEB_ORIGIN=http://localhost:3000` in `.env`. Set the Supabase Auth Site URL to that web origin. Allow these redirect URLs in Supabase Auth.
-
-- `http://localhost:3000/auth/callback`
-- `http://localhost:3000/auth/callback?kind=recovery`
-
-Use `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=email` in the Confirm signup template. Use `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=recovery` in the Reset password template. Operix opens `/reset-password` after a verified recovery callback. For a hosted test deployment, use its HTTPS web origin in these settings.
-
-Supabase stores the browser session in persistent HttpOnly cookies. Operix refreshes the session on private pages and API calls, returns signed-in visitors to `/app` from the sign-in and registration pages, and clears the session on Sign out. Supabase project session timeout and revocation settings still apply.
-
-The sign-in and registration pages also support Google through Supabase Auth. In Google Cloud, create a Web OAuth client and register your Supabase project’s `https://<project-ref>.supabase.co/auth/v1/callback` as its authorized redirect URI. Enable Google in Supabase Authentication → Sign In / Providers and enter the Google Client ID and Client Secret there. Supabase redirects back to the Operix `/auth/callback` URL allowlisted above. Keep the Google secret in Supabase. Configure custom SMTP in Supabase when confirmation and reset emails must reach addresses outside the project team. [Google provider setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) · [Supabase SMTP setup](https://supabase.com/docs/guides/auth/auth-smtp)
-
-Set `BILLING_MODE=razorpay_test`, `RAZORPAY_KEY_ID` (a key starting with `rzp_test_`), `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `RAZORPAY_ACCOUNT_ID` and `RAZORPAY_TOTAL_COUNT` (defaults to 6, subject to Razorpay limits). Create one Razorpay test plan per published combination in [the pricing table](PRD.md#6-subscription-pricing-and-quotas). Use the catalog amount in paise, INR and interval `1` with the matching Razorpay period. Update each active row’s private `provider_plan_id` using the migration/operator role, keyed by `code` (`starter`, `growth`, `professional`) and `interval` (`week`, `month`, `year`). The database enforces unique provider IDs and FastAPI verifies each mapped plan before creating a subscription. Pass the provider credentials to the API environment only.
-
-With Razorpay test credentials configured, run `docker compose run --rm migrate python scripts/provision_razorpay_test_plans.py --apply` once. It validates the exact approved nine-plan matrix, creates missing **test** plans only, maps their private IDs to the local catalog, and validates an existing mapping before leaving it untouched. It refuses non-`rzp_test_` keys. Never run it with live credentials.
-
-Set the Razorpay test webhook URL to `https://<public-test-api-host>/api/v1/webhooks/razorpay/billing`. Its local equivalent is `http://localhost:8100/api/v1/webhooks/razorpay/billing`. Razorpay needs a publicly reachable HTTPS test endpoint. Subscribe to `subscription.authenticated`, `subscription.activated`, `subscription.charged`, `subscription.pending`, `subscription.halted`, `subscription.paused`, `subscription.resumed`, `subscription.completed`, and `subscription.cancelled`.
-
-Pay Now opens Razorpay Checkout from the Operix order summary. FastAPI checks the Checkout signature against the stored workspace subscription. Access starts after a verified captured charge and paid period. Signed webhooks record lifecycle events. Pending checkouts also recover through authenticated Razorpay API reads of the matching subscription, paid invoice and captured payment. The checkout page polls for confirmation and then opens the dashboard. If a provider request times out after an ambiguous create or cancellation, review the provider record using the subscription ID or the `operix_intent` and `operix_workspace` notes before retrying or clearing the intent. Run local tests with sandbox auth. Billing can use `BILLING_MODE=sandbox` and a separate `SANDBOX_BILLING_SECRET` for signed local fixtures.
-
-Set `PUBLIC_SUPPORT_EMAIL` in `.env` to show a public contact address on `/contact`. See [route access and rollout](docs/routes.md) for subscription and admin availability.
-
-`/pricing` reads all nine published combinations from `GET /api/v1/plans` and opens on monthly pricing. Local sandbox checkout uses a simulated plan when no matching provider ID is configured. Razorpay checkout is available only for mapped plans. Workspace owners see reply usage and its window in Billing. Owners and managers can register, pause and reactivate agents within the active agent cap. Customer-channel reply generation and deployment are separate milestones. A future reply runtime must reserve a quota lease before generation and settle it in the same transaction that persists the response.
-
-Unified Inbox at `/app/inbox` stores tenant-scoped conversation history, staff notes, assignment, status and a human/AI mode setting for eligible workspaces. Owners and managers can create an internal website conversation preview; support staff can access only assigned conversations. The preview saves replies locally and does not send them to customers. Website widget conversations are currently stored separately in `widget_sessions` and `widget_messages`; the owner sees consented contacts in Leads. WhatsApp, Instagram, Messenger and email still require verified channel adapters. Inbox AI mode does not send automated replies; sentiment and summaries are not generated yet.
-
-The owner-only Integrations Hub at `/app/integrations` reads the workspace's actual website import count and latest Razorpay subscription event. Website imports open the Knowledge Base; Razorpay subscription status opens Billing. Razorpay here funds the Operix subscription, not customer orders. WhatsApp, Instagram, Facebook Messenger, Shopify, WooCommerce, merchant Razorpay, Google Sheets/Calendar, email, custom API and user-configured webhooks are labeled unavailable until their authorized adapters, secret storage, verification and health checks exist. The activity view reports saved events, not live provider uptime.
-
-Workflow Automation at `/app/workflows` gives eligible workspace owners a visual event–condition–action builder and three starting templates. Manual runs and new internal website enquiries can match a case-insensitive keyword and save an internal notification. Owner approval holds a notification until explicitly approved or rejected. Definitions, revisions, idempotent runs, decisions, retries for failed internal deliveries and recent history are tenant scoped in PostgreSQL; Inbox event execution is in the same transaction as conversation creation. Palette steps can be dragged onto the canvas or added by keyboard. Recurring scheduled execution and external email/WhatsApp notifications are visibly unavailable until a durable scheduler and verified provider adapters are implemented. No customer message is sent by this module.
+Starter, Growth, and Professional are available with weekly, monthly, or yearly billing. Each plan applies to one business workspace and includes an AI reply allowance and a limit on active assistants.
