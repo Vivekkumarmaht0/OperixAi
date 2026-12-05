@@ -60,8 +60,15 @@ export default async function AgentPage({
     );
   }
   const [agents, quota, options] = result;
-  const selected =
-    agents.find((item) => item.id === planId(agent)) ?? agents[0];
+  const selected = agents.find((item) => item.id === planId(agent));
+  const initialStep =
+    step === "knowledge"
+      ? "knowledge"
+      : selected
+        ? step === "playground"
+          ? "playground"
+          : "configuration"
+        : "home";
   const [sources, crawls, profile, initial] = await Promise.all([
     client.listKnowledge(workspace.id),
     client.listKnowledgeCrawls(workspace.id),
@@ -72,19 +79,14 @@ export default async function AgentPage({
   ]);
   return (
     <Studio
+      key={`${workspace.id}:${selected?.id ?? ""}:${initialStep}`}
       workspace={workspace.id}
       name={workspace.name}
       agents={agents}
       quota={quota}
       options={options}
       initial={initial}
-      initialStep={
-        step === "playground"
-          ? "playground"
-          : step === "setup"
-            ? "configuration"
-            : "knowledge"
-      }
+      initialStep={initialStep}
       knowledge={
         <KnowledgeBase
           workspace={workspace.id}

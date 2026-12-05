@@ -274,6 +274,23 @@ dd:first-letter {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
 }
+html[data-pointer-input]
+  :is(
+    textarea,
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="file"],
+      [type="range"],
+      [type="color"],
+      [type="button"],
+      [type="reset"],
+      [type="submit"]
+    ),
+    [contenteditable="true"]
+  ):focus {
+  outline: none;
+}
 .skip {
   position: absolute;
   left: -9999px;

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
+  ArrowLeft,
   Check,
   FileUp,
   LoaderCircle,
@@ -11,9 +12,11 @@ import {
   Plus,
   ShieldCheck,
   Trash2,
+  X,
 } from "lucide-react";
 import type {
   CrawlRun,
+  KnowledgeDetail,
   KnowledgeSource,
   SourceInput,
 } from "../../../../../packages/contracts/client";
@@ -56,10 +59,10 @@ export function KnowledgeBase({
   initialCrawls: CrawlRun[];
   website: string;
 }) {
-  const [sources, setSources] = useState(initial),
-    [selected, setSelected] = useState<KnowledgeSource | null>(
-      initial[0] ?? null,
-    );
+  const [sources, setSources] = useState(initial);
+  const [selected, setSelected] = useState<KnowledgeSource | null>(null);
+  const [detail, setDetail] = useState<KnowledgeDetail | null>(null);
+  const [sourceError, setSourceError] = useState("");
   const [form, setForm] = useState(blank()),
     [editing, setEditing] = useState(false),
     [busy, setBusy] = useState(false),
@@ -82,6 +85,10 @@ export function KnowledgeBase({
   useEffect(() => () => scanControl.current?.abort(), []);
   const file = useRef<HTMLInputElement>(null);
   const sourceTitle = useRef<HTMLInputElement>(null);
+  const sourceDialog = useRef<HTMLDialogElement>(null);
+  const dialogTitle = useRef<HTMLHeadingElement>(null);
+  const detailRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => detailRequest.current?.abort(), []);
   useEffect(() => {
     if (adding || editing) sourceTitle.current?.focus();
   }, [adding, editing]);
@@ -102,22 +109,22 @@ export function KnowledgeBase({
       throw new Error(data.error ?? "Knowledge Base is unavailable.");
     return data;
   }
-  async function refresh(next?: string) {
+  async function refresh() {
     const list = (await request(
       "GET",
       undefined,
       `?workspace=${workspace}`,
     )) as KnowledgeSource[];
     setSources(list);
-    setSelected(list.find((item) => item.id === next) ?? list[0] ?? null);
   }
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError("");
+    setSourceError("");
     setNotice("");
     try {
-      const data =
+      const data: KnowledgeDetail =
         editing && selected
           ? await request("PATCH", {
               workspace,
@@ -139,13 +146,17 @@ export function KnowledgeBase({
                 key: uid(),
                 source: form,
               });
-      await refresh(data.id);
+      await refresh();
+      if (editing) {
+        setSelected(data);
+        setDetail(data);
+      }
       setEditing(false);
       setAdding(false);
       setForm(blank());
       setNotice("Source saved and indexed.");
     } catch (reason) {
-      setError(
+      (editing ? setSourceError : setError)(
         reason instanceof Error
           ? reason.message
           : "Could not save this source.",
@@ -173,7 +184,7 @@ export function KnowledgeBase({
         reader.onerror = () => reject(new Error("The file could not be read."));
         reader.readAsDataURL(item);
       });
-      const data = await request("POST", {
+      await request("POST", {
         operation: "upload",
         workspace,
         key: uid(),
@@ -181,7 +192,7 @@ export function KnowledgeBase({
         filename: item.name,
         content_base64: base64,
       });
-      await refresh(data.id);
+      await refresh();
       setNotice("File uploaded and indexed.");
     } catch (reason) {
       setError(
@@ -261,6 +272,7 @@ export function KnowledgeBase({
   async function remove() {
     if (!selected || !confirm(`Delete ${selected.title}?`)) return;
     setBusy(true);
+    setSourceError("");
     try {
       await request(
         "DELETE",
@@ -268,8 +280,9 @@ export function KnowledgeBase({
         `?workspace=${workspace}&source=${selected.id}`,
       );
       await refresh();
+      showSourceList();
     } catch (reason) {
-      setError(
+      setSourceError(
         reason instanceof Error
           ? reason.message
           : "Could not delete this source.",
@@ -278,46 +291,69 @@ export function KnowledgeBase({
       setBusy(false);
     }
   }
-  async function edit(source: KnowledgeSource) {
-    setBusy(true);
+  function showSourceList() {
+    detailRequest.current?.abort();
+    setSelected(null);
+    setDetail(null);
+    setEditing(false);
+    setSourceError("");
+    dialogTitle.current?.focus();
+  }
+  async function openSource(source: KnowledgeSource) {
+    detailRequest.current?.abort();
+    const controller = new AbortController();
+    detailRequest.current = controller;
+    setSelected(source);
+    setDetail(null);
+    setEditing(false);
+    setSourceError("");
+    if (!sourceDialog.current?.open) sourceDialog.current?.showModal();
+    dialogTitle.current?.focus();
     try {
-      const detail = await request(
+      const data: KnowledgeDetail = await request(
         "GET",
         undefined,
         `?workspace=${workspace}&source=${source.id}`,
+        controller.signal,
       );
-      setSelected(source);
-      setForm({
-        kind: source.kind,
-        title: source.title,
-        content: detail.content,
-        source_url: source.source_url,
-        agent_visible: source.agent_visible,
-      });
-      setEditing(true);
+      if (controller.signal.aborted) return;
+      setDetail(data);
+      setSelected(data);
     } catch (reason) {
-      setError(
+      if (controller.signal.aborted) return;
+      setSourceError(
         reason instanceof Error
           ? reason.message
           : "Could not load this source.",
       );
-    } finally {
-      setBusy(false);
     }
+  }
+  function edit(source: KnowledgeDetail) {
+    setForm({
+      kind: source.kind,
+      title: source.title,
+      content: source.content,
+      source_url: source.source_url,
+      agent_visible: source.agent_visible,
+    });
+    setSourceError("");
+    setEditing(true);
   }
   async function toggleVisibility(source: KnowledgeSource) {
     setBusy(true);
-    setError("");
+    setSourceError("");
     try {
-      await request("PATCH", {
+      const data: KnowledgeDetail = await request("PATCH", {
         operation: "visibility",
         workspace,
         sourceId: source.id,
         agent_visible: !source.agent_visible,
       });
-      await refresh(source.id);
+      await refresh();
+      setDetail(data);
+      setSelected(data);
     } catch (reason) {
-      setError(
+      setSourceError(
         reason instanceof Error
           ? reason.message
           : "Could not change source visibility.",
@@ -326,6 +362,122 @@ export function KnowledgeBase({
       setBusy(false);
     }
   }
+  const sourceForm = (
+    <form className="kb-form" onSubmit={save}>
+      {!editing && (
+        <div className="kb-kind-grid">
+          {kinds.map(([kind, label, Icon, description]) => (
+            <button
+              type="button"
+              key={kind}
+              className={form.kind === kind ? "chosen" : ""}
+              aria-pressed={form.kind === kind}
+              onClick={() => setForm((current) => ({ ...current, kind }))}
+            >
+              <Icon size={17} />
+              <strong>{label}</strong>
+              <small>{description}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      <label>
+        Title
+        <input
+          ref={sourceTitle}
+          required
+          maxLength={160}
+          value={form.title}
+          onChange={(event) => setForm({ ...form, title: event.target.value })}
+          placeholder={
+            form.kind === "faq" ? "Shipping questions" : "Name this source"
+          }
+        />
+      </label>
+      {form.kind === "website" ? (
+        <label>
+          Public HTTPS address
+          <input
+            required
+            type="url"
+            value={form.source_url ?? ""}
+            onChange={(event) =>
+              setForm({ ...form, source_url: event.target.value })
+            }
+          />
+          <small className="kb-import-note">
+            Imports readable text from this page only after public-network
+            checks.
+          </small>
+        </label>
+      ) : (
+        <label>
+          {form.kind === "faq" ? "Questions and answers" : "Verified content"}
+          <textarea
+            required
+            rows={10}
+            maxLength={1_000_000}
+            value={form.content}
+            onChange={(event) =>
+              setForm({ ...form, content: event.target.value })
+            }
+            placeholder={
+              form.kind === "faq"
+                ? "Q: What are your opening hours?\nA: We are open Monday–Saturday, 10am–7pm."
+                : "Add only facts agents may share with customers."
+            }
+          />
+        </label>
+      )}
+      {role === "owner" && (
+        <label className="kb-share-toggle">
+          <input
+            type="checkbox"
+            checked={form.agent_visible ?? false}
+            onChange={(event) =>
+              setForm({
+                ...form,
+                agent_visible: event.target.checked,
+              })
+            }
+          />
+          Allow published website agents to use this source when answering
+          visitors.
+        </label>
+      )}
+      {!editing && error && (
+        <p className="kb-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="kb-form-actions">
+        <button
+          type="button"
+          className="kb-secondary"
+          onClick={() => {
+            if (editing) dialogTitle.current?.focus();
+            setEditing(false);
+            setAdding(false);
+            setForm(blank());
+          }}
+        >
+          Cancel
+        </button>
+        <button className="kb-primary" disabled={busy}>
+          {busy ? (
+            <LoaderCircle className="kb-spin" size={16} />
+          ) : (
+            <Check size={16} />
+          )}{" "}
+          {editing
+            ? "Save changes"
+            : form.kind === "website"
+              ? "Import and index"
+              : "Save source"}
+        </button>
+      </div>
+    </form>
+  );
   return (
     <div className="kb-embedded">
       <header className="kb-intro">
@@ -366,8 +518,17 @@ export function KnowledgeBase({
                 checked={shareSources}
                 disabled={busy}
                 onChange={(event) => setShareSources(event.target.checked)}
+                aria-labelledby="kb-scan-sharing-label"
+                aria-describedby="kb-scan-sharing-help"
               />
-              Allow website agents to use all pages indexed by this scan
+              <span>
+                <span id="kb-scan-sharing-label">
+                  Share scanned pages with website agents
+                </span>
+                <small id="kb-scan-sharing-help">
+                  Leave unchecked to keep new pages private for review.
+                </small>
+              </span>
             </label>
           )}
         </form>
@@ -438,12 +599,9 @@ export function KnowledgeBase({
                             const source = sources.find(
                               (item) => item.id === page.source_id,
                             );
-                            if (source) {
-                              setSelected(source);
-                              setEditing(false);
-                              setAdding(false);
-                            }
+                            if (source) void openSource(source);
                           }}
+                          disabled={busy || adding}
                         >
                           Review source
                         </button>
@@ -497,215 +655,124 @@ export function KnowledgeBase({
           Saved sources will appear here after you add them.
         </p>
       )}
-      {(sources.length > 0 || adding) && (
-        <div className="kb-layout">
-          {sources.length > 0 && (
-            <aside className="kb-sources">
-              <div className="kb-source-title">
-                <strong>Saved sources</strong>
-                <span>{sources.length}</span>
-              </div>
-              {(showAllSources ? sources : sources.slice(0, 15)).map(
-                (source) => (
-                  <button
-                    key={source.id}
-                    className={
-                      !adding && selected?.id === source.id
-                        ? "kb-source selected"
-                        : "kb-source"
-                    }
-                    onClick={() => {
-                      setSelected(source);
-                      setEditing(false);
-                      setAdding(false);
-                    }}
-                  >
-                    <BookOpen size={16} />
-                    <span>
-                      <strong>{source.title}</strong>
-                      <small>
-                        {source.agent_visible
-                          ? "Shared with website agents"
-                          : "Private to workspace"}
-                      </small>
-                    </span>
-                  </button>
-                ),
-              )}
-              {sources.length > 15 && (
-                <button
-                  className="kb-secondary"
-                  type="button"
-                  onClick={() => setShowAllSources(!showAllSources)}
-                >
-                  {showAllSources
-                    ? "Show fewer sources"
-                    : `Show all ${sources.length} sources`}
-                </button>
-              )}
-            </aside>
-          )}
-          <section className="kb-work">
-            <div className="kb-choice">
-              <h3>
-                {editing
-                  ? "Update source"
-                  : adding
-                    ? "Add a source"
-                    : selected
-                      ? selected.title
-                      : "Business information"}
-              </h3>
-              {selected && !editing && !adding && (
-                <button
-                  className="kb-delete"
-                  type="button"
-                  onClick={remove}
-                  disabled={busy}
-                >
-                  <Trash2 size={16} aria-hidden="true" /> Delete source
-                </button>
-              )}
-            </div>
-            {!editing && !adding && selected ? (
-              <SourceOverview
-                source={selected}
-                onEdit={() => void edit(selected)}
-                onToggle={() => void toggleVisibility(selected)}
-                canShare={role === "owner"}
-                busy={busy}
-              />
-            ) : adding || editing ? (
-              <form className="kb-form" onSubmit={save}>
-                {!editing && (
-                  <div className="kb-kind-grid">
-                    {kinds.map(([kind, label, Icon, description]) => (
-                      <button
-                        type="button"
-                        key={kind}
-                        className={form.kind === kind ? "chosen" : ""}
-                        aria-pressed={form.kind === kind}
-                        onClick={() =>
-                          setForm((current) => ({ ...current, kind }))
-                        }
-                      >
-                        <Icon size={17} />
-                        <strong>{label}</strong>
-                        <small>{description}</small>
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <label>
-                  Title
-                  <input
-                    ref={sourceTitle}
-                    required
-                    maxLength={160}
-                    value={form.title}
-                    onChange={(event) =>
-                      setForm({ ...form, title: event.target.value })
-                    }
-                    placeholder={
-                      form.kind === "faq"
-                        ? "Shipping questions"
-                        : "Name this source"
-                    }
-                  />
-                </label>
-                {form.kind === "website" ? (
-                  <label>
-                    Public HTTPS address
-                    <input
-                      required
-                      type="url"
-                      value={form.source_url ?? ""}
-                      onChange={(event) =>
-                        setForm({ ...form, source_url: event.target.value })
-                      }
-                    />
-                    <small className="kb-import-note">
-                      Imports readable text from this page only after
-                      public-network checks.
-                    </small>
-                  </label>
-                ) : (
-                  <label>
-                    {form.kind === "faq"
-                      ? "Questions and answers"
-                      : "Verified content"}
-                    <textarea
-                      required
-                      rows={10}
-                      maxLength={1_000_000}
-                      value={form.content}
-                      onChange={(event) =>
-                        setForm({ ...form, content: event.target.value })
-                      }
-                      placeholder={
-                        form.kind === "faq"
-                          ? "Q: What are your opening hours?\nA: We are open Monday–Saturday, 10am–7pm."
-                          : "Add only facts agents may share with customers."
-                      }
-                    />
-                  </label>
-                )}
-                {role === "owner" && (
-                  <label className="kb-share-toggle">
-                    <input
-                      type="checkbox"
-                      checked={form.agent_visible ?? false}
-                      onChange={(event) =>
-                        setForm({
-                          ...form,
-                          agent_visible: event.target.checked,
-                        })
-                      }
-                    />
-                    Allow published website agents to use this source when
-                    answering visitors.
-                  </label>
-                )}
-                {error && (
-                  <p className="kb-error" role="alert">
-                    {error}
-                  </p>
-                )}
-                <div className="kb-form-actions">
-                  <button
-                    type="button"
-                    className="kb-secondary"
-                    onClick={() => {
-                      setEditing(false);
-                      setAdding(false);
-                      setForm(blank());
-                    }}
-                  >
-                    Cancel
-                  </button>
-                  <button className="kb-primary" disabled={busy}>
-                    {busy ? (
-                      <LoaderCircle className="kb-spin" size={16} />
-                    ) : (
-                      <Check size={16} />
-                    )}{" "}
-                    {editing
-                      ? "Save changes"
-                      : form.kind === "website"
-                        ? "Import and index"
-                        : "Save source"}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <p>
-                Scan your website, upload a file, or add a business fact to get
-                started.
-              </p>
-            )}
-          </section>
-        </div>
+      {sources.length > 0 && (
+        <button
+          type="button"
+          className="kb-secondary"
+          aria-haspopup="dialog"
+          disabled={adding || busy}
+          onClick={() => {
+            showSourceList();
+            sourceDialog.current?.showModal();
+            dialogTitle.current?.focus();
+          }}
+        >
+          <BookOpen size={16} aria-hidden /> Saved sources ({sources.length})
+        </button>
       )}
+      {adding && (
+        <section className="kb-work">
+          <h3>Add a source</h3>
+          {sourceForm}
+        </section>
+      )}
+      <dialog
+        ref={sourceDialog}
+        className="kb-source-dialog"
+        data-option-dialog={busy ? undefined : ""}
+        aria-labelledby="kb-source-dialog-title"
+        onCancel={(event) => {
+          if (busy) event.preventDefault();
+        }}
+        onClose={showSourceList}
+      >
+        <header>
+          <h2 ref={dialogTitle} tabIndex={-1} id="kb-source-dialog-title">
+            {editing ? "Edit source" : (selected?.title ?? "Saved sources")}
+          </h2>
+          <button
+            className="kb-secondary"
+            type="button"
+            aria-label="Close saved sources"
+            disabled={busy}
+            onClick={() => sourceDialog.current?.close()}
+          >
+            <X size={18} aria-hidden />
+          </button>
+        </header>
+        {selected && !editing && (
+          <button
+            type="button"
+            className="kb-secondary"
+            onClick={showSourceList}
+            disabled={busy}
+          >
+            <ArrowLeft size={16} aria-hidden /> Back to sources
+          </button>
+        )}
+        {sourceError && (
+          <p className="kb-error" role="alert">
+            {sourceError}
+          </p>
+        )}
+        {editing ? (
+          sourceForm
+        ) : selected ? (
+          detail ? (
+            <SourceOverview
+              source={detail}
+              onEdit={() => edit(detail)}
+              onToggle={() => void toggleVisibility(detail)}
+              onDelete={() => void remove()}
+              canShare={role === "owner"}
+              busy={busy}
+            />
+          ) : sourceError ? (
+            <button
+              type="button"
+              className="kb-secondary"
+              onClick={() => void openSource(selected)}
+            >
+              Retry loading source
+            </button>
+          ) : (
+            <p role="status">Loading source…</p>
+          )
+        ) : (
+          <>
+            {(showAllSources ? sources : sources.slice(0, 15)).map((source) => (
+              <button
+                key={source.id}
+                type="button"
+                className="kb-source"
+                onClick={() => void openSource(source)}
+              >
+                <BookOpen size={16} aria-hidden />
+                <span>
+                  <strong>{source.title}</strong>
+                  <small>
+                    {source.agent_visible
+                      ? "Shared with website agents"
+                      : "Private to workspace"}
+                  </small>
+                </span>
+              </button>
+            ))}
+            {sources.length === 0 && <p>No saved sources yet.</p>}
+            {sources.length > 15 && (
+              <button
+                className="kb-secondary"
+                type="button"
+                onClick={() => setShowAllSources(!showAllSources)}
+              >
+                {showAllSources
+                  ? "Show fewer sources"
+                  : `Show all ${sources.length} sources`}
+              </button>
+            )}
+          </>
+        )}
+      </dialog>
     </div>
   );
 }
@@ -713,27 +780,70 @@ function SourceOverview({
   source,
   onEdit,
   onToggle,
+  onDelete,
   canShare,
   busy,
 }: {
-  source: KnowledgeSource;
+  source: KnowledgeDetail;
   onEdit: () => void;
   onToggle: () => void;
+  onDelete: () => void;
   canShare: boolean;
   busy: boolean;
 }) {
   return (
-    <div className="kb-overview">
-      <p>
-        {source.agent_visible
-          ? "Published website agents can use this source."
-          : "Only workspace editors can access this source."}
-      </p>
+    <div className="kb-source-details">
+      <dl>
+        <div>
+          <dt>Type</dt>
+          <dd>{source.kind === "faq" ? "FAQ" : source.kind}</dd>
+        </div>
+        <div>
+          <dt>Status</dt>
+          <dd>{source.state}</dd>
+        </div>
+        <div>
+          <dt>Visibility</dt>
+          <dd>
+            {source.agent_visible
+              ? "Shared with website agents"
+              : "Private to workspace"}
+          </dd>
+        </div>
+        <div>
+          <dt>Indexed sections</dt>
+          <dd>{source.chunks}</dd>
+        </div>
+        <div>
+          <dt>Size</dt>
+          <dd>
+            {(source.byte_size / 1024).toLocaleString(undefined, {
+              maximumFractionDigits: 2,
+            })}{" "}
+            KB
+          </dd>
+        </div>
+        <div>
+          <dt>Revision</dt>
+          <dd>{source.revision}</dd>
+        </div>
+        <div>
+          <dt>Last updated</dt>
+          <dd>{new Date(source.updated_at).toLocaleString()}</dd>
+        </div>
+      </dl>
+      {source.error_code && (
+        <p className="kb-error">Indexing error: {source.error_code}</p>
+      )}
       {source.source_url && (
         <a href={source.source_url} target="_blank" rel="noreferrer">
-          View imported page
+          {source.source_url}
         </a>
       )}
+      <h3>Source content</h3>
+      <p className="kb-source-content">
+        {source.content || "No text was saved for this source."}
+      </p>
       <div className="kb-form-actions">
         <button
           type="button"
@@ -755,6 +865,14 @@ function SourceOverview({
               : "Share with website agents"}
           </button>
         )}
+        <button
+          type="button"
+          className="kb-delete"
+          onClick={onDelete}
+          disabled={busy}
+        >
+          <Trash2 size={16} aria-hidden /> Delete source
+        </button>
       </div>
     </div>
   );

@@ -14,8 +14,6 @@ import {
   CreditCard,
   LayoutDashboard,
   LogOut,
-  PanelLeftClose,
-  PanelLeftOpen,
   Inbox,
   Workflow,
   Cable,
@@ -33,6 +31,7 @@ import { Brand } from "../../brand";
 import "./overview.css";
 
 import { NavigationDrawer } from "../../navigation-drawer";
+import { SidebarToggle } from "../../sidebar-toggle";
 
 const navigation = [
   ["dashboard", "Overview", LayoutDashboard],
@@ -245,19 +244,11 @@ export function BusinessOverview({
       <div className="db-body">
         <header className="db-topbar">
           <div>
-            <button
-              className="db-collapse"
-              aria-controls="workspace-sidebar"
-              aria-expanded={!collapsed}
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              onClick={() => setCollapsed(!collapsed)}
-            >
-              {collapsed ? (
-                <PanelLeftOpen size={18} />
-              ) : (
-                <PanelLeftClose size={18} />
-              )}
-            </button>
+            <SidebarToggle
+              controls="workspace-sidebar"
+              expanded={!collapsed}
+              onToggle={() => setCollapsed((value) => !value)}
+            />
             <span>Workspace</span>
             <ChevronRight size={14} />
             <strong>Overview</strong>

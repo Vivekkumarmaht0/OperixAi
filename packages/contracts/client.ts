@@ -173,6 +173,17 @@ export type FileInput = {
   title: string;
 };
 
+export type ImproveInstructionsInput = {
+  instructions: string;
+  model: "gemini-3.1-flash-lite" | "gemini-3.5-flash-lite";
+  name: string;
+  personality: string;
+};
+
+export type ImprovedInstructions = {
+  instructions: string;
+};
+
 export type InboxMessage = {
   body: string;
   created_at: string;
@@ -580,6 +591,7 @@ export const createClient = (send: Transport) => ({
   getWidgetDeployment: (workspace_id: string, agent_id: string) => send<Deployment | null>("GET", `/api/v1/workspaces/${encodeURIComponent(workspace_id)}/agents/${encodeURIComponent(agent_id)}/widget`),
   getWorkspace: (workspace_id: string) => send<Workspace>("GET", `/api/v1/workspaces/${encodeURIComponent(workspace_id)}`),
   importKnowledgeWebsite: (workspace_id: string, body: WebsiteInput, key: string) => send<KnowledgeDetail>("POST", `/api/v1/workspaces/${encodeURIComponent(workspace_id)}/knowledge/import`, body, key),
+  improveAgentInstructions: (workspace_id: string, agent_id: string, body: ImproveInstructionsInput) => send<ImprovedInstructions>("POST", `/api/v1/workspaces/${encodeURIComponent(workspace_id)}/agents/${encodeURIComponent(agent_id)}/instructions/improve`, body),
   inviteMember: (workspace_id: string, body: Invite, key: string) => send<InviteCode>("POST", `/api/v1/workspaces/${encodeURIComponent(workspace_id)}/members/invitations`, body, key),
   listAgents: (workspace_id: string) => send<Array<Agent>>("GET", `/api/v1/workspaces/${encodeURIComponent(workspace_id)}/agents`),
   listAssistantConversations: (workspace_id: string) => send<Array<Conversation>>("GET", `/api/v1/workspaces/${encodeURIComponent(workspace_id)}/assistant/conversations`),

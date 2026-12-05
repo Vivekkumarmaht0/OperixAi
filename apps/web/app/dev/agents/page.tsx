@@ -36,7 +36,7 @@ export default function DeveloperStudio() {
       name="My Business"
       agents={[{ id: initial.id, name: initial.config.name, active: true }]}
       options={studioOptions}
-      initial={initial}
+      initial={null}
       quota={{
         active_agents: 1,
         agent_limit: 3,

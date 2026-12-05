@@ -583,11 +583,93 @@
 .kb-embedded .kb-scan-share {
   flex: 1 0 100%;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  gap: 8px;
   min-width: 0;
+  line-height: 1.45;
 }
-.kb-scan-share input {
+.kb-scan-share small {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+  color: var(--graphite);
+}
+.kb-embedded .kb-scan-share input {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
   min-height: 0;
+  padding: 0;
+  margin: 2px 0 0;
+  accent-color: var(--ember);
+}
+.kb-source-dialog {
+  box-sizing: border-box;
+  width: min(660px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(16px, 4vw, 24px);
+  border: 1px solid var(--op-line);
+  border-radius: 14px;
+  color: var(--ink);
+  background: var(--paper);
+}
+.kb-source-dialog::backdrop {
+  background: #15191e70;
+}
+.kb-source-dialog > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.kb-source-dialog h2 {
+  margin: 0;
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+.kb-source-dialog header > button {
+  padding: 8px;
+  min-width: 44px;
+  flex-shrink: 0;
+}
+.kb-source-dialog .kb-source {
+  border: 1px solid var(--op-line);
+  min-height: 44px;
+  margin-bottom: 6px;
+}
+.kb-source-dialog .kb-source:hover {
+  background: var(--fog);
+}
+.kb-source-details dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.kb-source-details dt {
+  color: var(--graphite);
+  font-size: 12px;
+}
+.kb-source-details dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+}
+.kb-source-details h3 {
+  margin: 16px 0 8px;
+  font-size: 15px;
+}
+.kb-source-details a,
+.kb-source-content {
+  overflow-wrap: anywhere;
+}
+.kb-source-content {
+  white-space: pre-wrap;
+  padding: 12px;
+  background: var(--fog);
+  border-radius: 8px;
 }
 @media (max-width: 750px) {
   .kb-embedded .kb-layout:has(> .kb-sources) {

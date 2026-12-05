@@ -42,14 +42,14 @@ export async function SiteHeader() {
       <div className="bar">
         <Brand />
         <nav className="desktop-nav" aria-label="Product">
-          <details>
+          <details data-option-menu>
             <summary>Product</summary>
             <div className="site-dropdown">
               <SiteLinks links={productLinks} />
             </div>
           </details>
           <SiteLinks links={siteLinks} />
-          <details>
+          <details data-option-menu>
             <summary>Resources</summary>
             <div className="site-dropdown">
               <SiteLinks links={resourceLinks} />

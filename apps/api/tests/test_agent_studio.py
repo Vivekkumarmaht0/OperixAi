@@ -100,6 +100,33 @@ def test_agent_studio_versions_permissions_and_playground(request, monkeypatch):
         assert client.get(path + "/studio", headers=other).status_code == 404
         initial = client.get(path + "/studio", headers=auth).json()
         assert initial["draft_revision"] == 1 and not initial["versions"]
+        improve_path = path + "/instructions/improve"
+        improve_payload = {
+            "name": "Support",
+            "personality": "Warm",
+            "instructions": "Answer questions about opening hours.",
+            "model": "gemini-3.1-flash-lite",
+        }
+        expected_suggestion = "Answer opening-hours questions using approved business knowledge."
+        improvement_models = []
+
+        async def improve_draft(config, **kwargs):
+            improvement_models.append(kwargs["model"])
+            supplied = json.loads(kwargs["contents"][0]["parts"][0]["text"])
+            assert supplied == {k: v for k, v in improve_payload.items() if k != "model"}
+            if kwargs["model"] == "gemini-3.1-flash-lite":
+                raise Problem(503, "ai_provider_busy", "Test provider outage")
+            return json.dumps({"instructions": expected_suggestion}), 10, 10
+
+        with monkeypatch.context() as suggestion:
+            suggestion.setattr(gemini, "generate_json", improve_draft)
+            assert client.post(improve_path, json=improve_payload).status_code == 401
+            assert client.post(improve_path, headers=other, json=improve_payload).status_code == 404
+            improved = client.post(improve_path, headers=auth, json=improve_payload)
+            assert improved.status_code == 200, improved.text
+            assert improved.json() == {"instructions": expected_suggestion}
+            assert improvement_models == ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]
+        assert client.get(path + "/studio", headers=auth).json() == initial
         config = {
             **initial["config"],
             "personality": "Warm and concise",

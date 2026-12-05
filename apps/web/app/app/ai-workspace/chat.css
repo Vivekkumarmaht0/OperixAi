@@ -10,6 +10,12 @@
   text-decoration: none;
   color: inherit;
 }
+.ai-shell.ai-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ai-sidebar[hidden] {
+  display: none;
+}
 .ai-sidebar {
   padding: 28px 18px 20px;
   background: #f7f7f9;
@@ -328,12 +334,6 @@
   border-radius: 0;
   background: white;
 }
-.ai-composer textarea:focus {
-  outline: none;
-}
-.ai-composer:focus-within {
-  border-color: #757984;
-}
 .ai-composer > div {
   display: flex;
   justify-content: space-between;
@@ -405,8 +405,54 @@
 }
 .ai-answer-text {
   font-size: 14px;
-  line-height: 1.85;
-  white-space: pre-wrap;
+  line-height: 1.7;
+}
+.ai-answer-text :is(h2, h3, h4, h5, h6) {
+  font-size: 16px;
+  line-height: 1.35;
+  margin: 18px 0 6px;
+  font-weight: 650;
+}
+.ai-answer-text p {
+  margin: 0 0 12px;
+  max-width: none;
+  white-space: pre-line;
+}
+.ai-answer-text :is(ol, ul) {
+  margin: 8px 0 14px;
+  padding-inline-start: 22px;
+}
+.ai-answer-text ul {
+  list-style: disc;
+}
+.ai-answer-text li {
+  padding: 2px 0;
+  border: 0;
+}
+.ai-answer-text li p {
+  margin-bottom: 4px;
+}
+.ai-answer-text pre {
+  overflow-x: auto;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--fog);
+}
+.ai-reply-table {
+  overflow-x: auto;
+  margin-block: 12px;
+}
+.ai-reply-table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.ai-reply-table :is(th, td) {
+  padding: 8px 10px;
+  border: 1px solid var(--op-line);
+}
+.ai-reply-table th {
+  background: var(--fog);
 }
 .ai-answer > p[role="status"] {
   display: flex;
@@ -502,6 +548,9 @@
   outline-offset: 3px;
 }
 @media (max-width: 750px) {
+  .ai-sidebar-toggle {
+    display: none;
+  }
   .ai-shell {
     grid-template-columns: minmax(0, 1fr);
     position: relative;

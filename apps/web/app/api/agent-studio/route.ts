@@ -68,6 +68,11 @@ export async function POST(request: Request) {
       await client.deleteAgent(workspace, agent);
       return Response.json({ deleted: true }, { headers });
     }
+    if (body.operation === "improve-instructions" && body.input)
+      return Response.json(
+        await client.improveAgentInstructions(workspace, agent, body.input),
+        { headers },
+      );
     if (body.operation === "state" && typeof body.active === "boolean") {
       await client.setAgentState(workspace, agent, { active: body.active });
       return Response.json(await client.getAgentStudio(workspace, agent), {

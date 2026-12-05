@@ -78,6 +78,12 @@ test("mobile navigation traps focus, closes on Escape, and follows pricing", asy
 test("password visibility preserves the field value", async ({ page }) => {
   await page.goto("/login");
   const field = page.getByLabel("Password", { exact: true });
+  await field.click();
+  await expect(field).toHaveCSS("outline-style", "none");
+  await page.keyboard.press("Shift+Tab");
+  const email = page.getByLabel("Email address");
+  await expect(email).toBeFocused();
+  await expect(email).toHaveCSS("outline-style", "solid");
   await field.fill("local-form-probe");
   await page.getByRole("button", { name: "Show characters" }).click();
   await expect(field).toHaveAttribute("type", "text");

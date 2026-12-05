@@ -21,7 +21,9 @@ import type {
   Turn,
 } from "../../../../../packages/contracts/client";
 import { NavigationDrawer } from "../../navigation-drawer";
+import { SidebarToggle } from "../../sidebar-toggle";
 import { Brand } from "../../brand";
+import { ErixReply, formatErixReply } from "./erix-reply";
 import "../dashboard/overview.css";
 import "./chat.css";
 
@@ -63,6 +65,7 @@ export function WorkspaceChat({
   preview?: boolean;
 }) {
   const [conversations, setConversations] = useState(initial);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [conversation, setConversation] = useState<string | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [message, setMessage] = useState("");
@@ -174,8 +177,12 @@ export function WorkspaceChat({
         result = {
           ...pending,
           state: "completed",
-          answer:
-            "Sample response · This developer workspace shows how your assistant will respond.\n\nIn a signed-in workspace, I can report agent status and reply usage, prepare reports, suggest business strategies, and propose agent changes for your confirmation. Sales and customer behaviour analysis will become available when those services are connected.\n\nSource · Local sample workspace.",
+          answer: [
+            "Sample response · This developer workspace shows how your assistant will respond.",
+            "## What I can help with\n\n- **Agent setup:** Draft instructions and create realistic test questions.\n- **Workspace reports:** Review agent status and reply usage.\n- **Agent changes:** Propose changes for you to confirm.",
+            "## Where to start\n\n1. Open **Agent Studio** and add a business knowledge source.\n2. Give your agent a clear role in **Agent Setup**.\n3. Test realistic customer questions in **Playground** before publishing.",
+            "**Source:** Local sample workspace. Sales and customer behaviour data require connected services.",
+          ].join("\n\n"),
           proposal: null,
         };
         setConversations((items) =>
@@ -325,7 +332,7 @@ export function WorkspaceChat({
           item.title,
           ...messages.map((turn) =>
             turn.answer
-              ? `You: ${turn.prompt}\n\nErix: ${turn.answer}`
+              ? `You: ${turn.prompt}\n\nErix: ${formatErixReply(turn.answer)}`
               : `You: ${turn.prompt}`,
           ),
         ].join("\n\n"),
@@ -369,7 +376,7 @@ export function WorkspaceChat({
   }
   function download(turn: Turn) {
     saveText(
-      `Operix AI workspace report\n${name}\n${turn.created_at}\n\n${turn.prompt}\n\n${turn.answer}`,
+      `Operix AI workspace report\n${name}\n\n${turn.prompt}\n\n${formatErixReply(turn.answer)}`,
       "operix-report.txt",
     );
   }
@@ -415,33 +422,15 @@ export function WorkspaceChat({
                 <MessageSquare size={15} aria-hidden="true" />
                 <span>{item.title}</span>
               </button>
-              <details
-                className="ai-history-actions"
-                onKeyDown={(event) => {
-                  if (event.key !== "Escape" || !event.currentTarget.open)
-                    return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  event.currentTarget.open = false;
-                  event.currentTarget.querySelector("summary")?.focus();
-                }}
-              >
+              <details className="ai-history-actions" data-option-menu>
                 <summary aria-label={`Options for ${item.title}`}>
                   <MoreHorizontal size={18} aria-hidden="true" />
                 </summary>
-                <div
-                  className="ai-history-menu"
-                  onClick={(event) => {
-                    const details = event.currentTarget.closest("details");
-                    if (details) {
-                      details.open = false;
-                      details.querySelector("summary")?.focus();
-                    }
-                  }}
-                >
+                <div className="ai-history-menu">
                   <button
                     type="button"
                     disabled={busy}
+                    data-menu-action
                     onClick={() => editHistory("rename", item)}
                   >
                     Rename
@@ -449,6 +438,7 @@ export function WorkspaceChat({
                   <button
                     type="button"
                     disabled={busy}
+                    data-menu-action
                     onClick={() => exportConversation(item)}
                   >
                     Download chat
@@ -456,6 +446,7 @@ export function WorkspaceChat({
                   <button
                     type="button"
                     disabled={busy}
+                    data-menu-action
                     onClick={() => editHistory("delete", item)}
                   >
                     Delete
@@ -479,10 +470,11 @@ export function WorkspaceChat({
     </>
   );
   return (
-    <div className="op-site ai-shell">
+    <div className={`op-site ai-shell${sidebarOpen ? "" : " ai-collapsed"}`}>
       <dialog
         ref={historyDialog}
         className="ai-edit-dialog"
+        data-option-dialog={busy ? undefined : ""}
         aria-labelledby="ai-edit-title"
         onClose={() => setHistoryAction(null)}
         onCancel={(event) => {
@@ -529,11 +521,21 @@ export function WorkspaceChat({
           </form>
         )}
       </dialog>
-      <aside className="ai-sidebar">{history}</aside>
+      <aside className="ai-sidebar" id="erix-sidebar" hidden={!sidebarOpen}>
+        {history}
+      </aside>
       <div className="ai-main">
         <header className="ai-header">
           <div>
+            <span className="ai-sidebar-toggle">
+              <SidebarToggle
+                controls="erix-sidebar"
+                expanded={sidebarOpen}
+                onToggle={() => setSidebarOpen((open) => !open)}
+              />
+            </span>
             <NavigationDrawer
+              iconOnly
               title="Conversation history"
               label="Open conversation history"
               className="ai-history-toggle"
@@ -610,7 +612,7 @@ export function WorkspaceChat({
                       </div>
                     ) : (
                       <>
-                        <div className="ai-answer-text">{turn.answer}</div>
+                        <ErixReply answer={turn.answer} />
                         <button
                           className="ai-download"
                           aria-label="Download response as report"
@@ -624,7 +626,7 @@ export function WorkspaceChat({
                           onClick={async () => {
                             try {
                               await navigator.clipboard.writeText(
-                                turn.answer ?? "",
+                                formatErixReply(turn.answer),
                               );
                               setCopied(turn.id);
                             } catch {

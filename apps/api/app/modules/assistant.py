@@ -212,9 +212,13 @@ async def snapshot(access: Access, request: Request) -> dict[str, Any]:
     )
     return {
         "business": profile,
-        "as_of": datetime.now(UTC).isoformat(),
+        "as_of": datetime.now(UTC).date().isoformat(),
         "source": "Operix workspace, agent registry and current allowance ledger",
-        "usage": usage.model_dump(mode="json"),
+        "usage": {
+            **usage.model_dump(mode="json", exclude={"window_start", "window_end"}),
+            "window_start": usage.window_start.date().isoformat(),
+            "window_end": usage.window_end.date().isoformat(),
+        },
         "setup": dict(setup),
         "agents": [
             {"id": str(row.id), "name": row.name, "active": row.active, "published": row.published}

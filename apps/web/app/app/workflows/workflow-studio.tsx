@@ -23,6 +23,7 @@ import type {
   WorkflowRun,
   WorkflowNotification,
 } from "../../../../../packages/contracts/client";
+import { SidebarToggle } from "../../sidebar-toggle";
 import "./workflows.css";
 
 type Draft = Required<WorkflowInput>;
@@ -99,6 +100,7 @@ export function WorkflowStudio({
   initialNotifications: WorkflowNotification[];
 }) {
   const [workflows, setWorkflows] = useState(initial);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [runs, setRuns] = useState(initialRuns);
   const [notifications, setNotifications] = useState(initialNotifications);
   const [selected, setSelected] = useState(initial[0]?.id ?? "");
@@ -279,8 +281,12 @@ export function WorkflowStudio({
           {notice}
         </p>
       )}
-      <div className="wf-layout">
-        <aside className="wf-sidebar">
+      <div className={`wf-layout${sidebarOpen ? "" : " wf-collapsed"}`}>
+        <aside
+          id="workflow-sidebar"
+          className="wf-sidebar"
+          hidden={!sidebarOpen}
+        >
           <div className="wf-panel-head">
             <h2>My workflows</h2>
             <span>{workflows.length}</span>
@@ -327,6 +333,11 @@ export function WorkflowStudio({
         </aside>
         <section className="wf-main">
           <div className="wf-main-heading">
+            <SidebarToggle
+              controls="workflow-sidebar"
+              expanded={sidebarOpen}
+              onToggle={() => setSidebarOpen((open) => !open)}
+            />
             <div>
               <p className="wf-eyebrow">VISUAL BUILDER</p>
               <h2>{active ? "Edit workflow" : "New workflow"}</h2>

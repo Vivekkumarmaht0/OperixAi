@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
+import { OptionMenuDismissal } from "./option-menu-dismissal";
+import { TextFieldFocus } from "./text-field-focus";
 import "./globals.css";
 import "./brand.css";
 
@@ -35,6 +37,8 @@ export default function Layout({ children }: { children: ReactNode }) {
           Skip to content
         </a>
         {children}
+        <OptionMenuDismissal />
+        <TextFieldFocus />
       </body>
     </html>
   );

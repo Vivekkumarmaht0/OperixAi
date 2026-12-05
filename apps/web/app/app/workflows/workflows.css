@@ -112,6 +112,9 @@
   grid-template-columns: 250px minmax(0, 1fr);
   gap: 20px;
 }
+.wf-layout.wf-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
 .wf-sidebar,
 .wf-main,
 .wf-bottom section {
@@ -231,8 +234,7 @@
 }
 .wf-main-heading {
   display: flex;
-  justify-content: space-between;
-  align-items: end;
+  align-items: center;
   gap: 10px;
 }
 .wf-main-heading h2 {
@@ -241,6 +243,7 @@
   margin: 0;
 }
 .wf-main-heading > span {
+  margin-inline-start: auto;
   font-size: 11px;
   color: #8b8d98;
 }

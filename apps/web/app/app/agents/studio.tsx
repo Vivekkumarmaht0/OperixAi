@@ -3,6 +3,7 @@ import { submitOnEnter } from "../../submit-on-enter";
 import Link from "next/link";
 import {
   useRef,
+  useEffect,
   useState,
   type FormEvent,
   type KeyboardEvent,
@@ -17,7 +18,9 @@ import {
   ChevronRight,
   FlaskConical,
   GitBranch,
+  Globe,
   LoaderCircle,
+  MoreHorizontal,
   Pause,
   Play,
   Plus,
@@ -26,6 +29,7 @@ import {
   Settings2,
   ShieldCheck,
   Sparkles,
+  Trash2,
   X,
 } from "lucide-react";
 import type {
@@ -37,7 +41,9 @@ import type {
   TestRun,
 } from "../../../../../packages/contracts/client";
 import { Brand } from "../../brand";
+import { SidebarToggle } from "../../sidebar-toggle";
 import { defaultConfig, sampleStudio } from "./sample";
+import { StudioWelcome } from "./studio-welcome";
 import "./studio.css";
 
 const tabs = [
@@ -47,7 +53,21 @@ const tabs = [
   ["history", "History", GitBranch],
 ] as const;
 type Tab = (typeof tabs)[number][0];
+type View = Tab | "home";
+const viewDescriptions: Record<Tab, string> = {
+  knowledge: "Review the information your assistant can use.",
+  configuration: "Set how your assistant speaks and responds.",
+  playground: "Test customer questions with your saved draft.",
+  history: "Review published versions and playground activity.",
+};
 type AgentConfig = Required<ConfigPayload>;
+const personalities = [
+  ["Friendly & professional", "Friendly, clear and professional."],
+  ["Warm & patient", "Warm and patient with customers."],
+  ["Direct & practical", "Brief, practical and focused on next steps."],
+  ["Formal & precise", "Formal, precise and respectful."],
+  ["Enthusiastic & helpful", "Upbeat, encouraging and helpful."],
+] as const;
 const toolCopy = {
   business_profile: [
     "Public business profile",
@@ -99,7 +119,7 @@ export function Studio({
   canDelete?: boolean;
   canUseAssistant?: boolean;
   knowledge?: ReactNode;
-  initialStep?: "knowledge" | "configuration" | "playground";
+  initialStep?: View;
 }) {
   const [agents, setAgents] = useState(initialAgents);
   const [detail, setDetail] = useState(initial);
@@ -107,16 +127,22 @@ export function Studio({
     ...defaultConfig(initial?.config.name ?? ""),
     ...initial?.config,
   });
-  const [tab, setTab] = useState<Tab>(
-    initialStep ?? (knowledge ? "knowledge" : "configuration"),
+  const [tab, setTab] = useState<View>(initialStep ?? "home");
+  const availableTabs = tabs.filter(([value]) =>
+    value === "knowledge" ? Boolean(knowledge) : Boolean(detail),
   );
-  const availableTabs = knowledge
-    ? tabs
-    : tabs.filter(([value]) => value !== "knowledge");
   const [busy, setBusy] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [improving, setImproving] = useState(false);
+  const [suggestion, setSuggestion] = useState("");
+  const [suggestionError, setSuggestionError] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [adding, setAdding] = useState(false);
+  const newAgentName = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (adding) newAgentName.current?.focus();
+  }, [adding]);
   const [newName, setNewName] = useState("");
   const createRequest = useRef<{ name: string; key: string } | null>(null);
   const [showMoreTests, setShowMoreTests] = useState(false);
@@ -125,7 +151,16 @@ export function Studio({
   const [publishConfirm, setPublishConfirm] = useState(false);
   const [previewAgents, setPreviewAgents] = useState<
     Record<string, AgentStudio>
-  >(initial ? { [initial.id]: initial } : {});
+  >(() =>
+    preview
+      ? Object.fromEntries(
+          initialAgents.map((agent) => [
+            agent.id,
+            sampleStudio(agent.name, agent.id),
+          ]),
+        )
+      : {},
+  );
   const dirty =
     detail !== null && JSON.stringify(config) !== JSON.stringify(detail.config);
   const current = detail?.versions.find(
@@ -136,10 +171,44 @@ export function Studio({
     JSON.stringify(detail?.config) !== JSON.stringify(current.config);
   const activeCount = agents.filter((agent) => agent.active).length;
   const atLimit = activeCount >= quota.agent_limit;
+  const showEditor = !adding && tab !== "home";
+
+  function startNewAgent() {
+    if (adding) {
+      newAgentName.current?.focus();
+      return;
+    }
+    if (dirty) {
+      setError("Save or discard your changes before starting a new agent.");
+      return;
+    }
+    setError("");
+    setNewName("");
+    setAdding(true);
+  }
+
+  function showWelcome() {
+    if (dirty) {
+      setError(
+        "Save or discard your changes before returning to Agent Studio.",
+      );
+      return;
+    }
+    setDetail(null);
+    setTest(null);
+    setPrompt("");
+    setAdding(false);
+    setPublishConfirm(false);
+    setNotice("");
+    setError("");
+    setTab("home");
+  }
 
   function loaded(next: AgentStudio) {
     if (detail?.id !== next.id) setShowMoreTests(false);
     setDetail(next);
+    setSuggestion("");
+    setSuggestionError("");
     setConfig({ ...defaultConfig(next.config.name), ...next.config });
     setAgents((items) => {
       const item = { id: next.id, name: next.config.name, active: next.active };
@@ -159,7 +228,48 @@ export function Studio({
       throw new Error(result.error ?? "The request could not be completed.");
     return result;
   }
+  async function improveInstructions() {
+    if (!detail || !config.name.trim() || busy) return;
+    setBusy(true);
+    setImproving(true);
+    setSuggestion("");
+    setSuggestionError("");
+    try {
+      const input = {
+        name: config.name,
+        personality: config.personality,
+        instructions: config.instructions,
+        model: config.model,
+      };
+      const result = preview
+        ? {
+            instructions:
+              "Answer using approved business knowledge. Ask a clarifying question when information is missing, and offer human help when needed.",
+          }
+        : await request({
+            operation: "improve-instructions",
+            agent: detail.id,
+            input,
+          });
+      setSuggestion(result.instructions);
+    } catch (cause) {
+      setSuggestionError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not improve instructions.",
+      );
+    } finally {
+      setImproving(false);
+      setBusy(false);
+    }
+  }
   async function select(id: string, discard = false) {
+    const destination = knowledge ? "knowledge" : "configuration";
+    if (!discard && detail?.id === id) {
+      setAdding(false);
+      setTab(destination);
+      return;
+    }
     if (dirty && !discard) {
       setError("Save or discard your changes before switching agents.");
       return;
@@ -181,7 +291,11 @@ export function Studio({
           throw new Error(result.error ?? "Could not load this agent.");
         loaded(result);
       }
-      if (tab === "knowledge" && !discard) setTab("configuration");
+      if (!discard) {
+        setAdding(false);
+        setPrompt("");
+        setTab(destination);
+      }
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Could not load this agent.",
@@ -219,8 +333,10 @@ export function Studio({
       setAdding(false);
       setNewName("");
       createRequest.current = null;
-      setTab("configuration");
+      setTab(knowledge && tab !== "knowledge" ? "knowledge" : "configuration");
+      setPrompt("");
       setTest(null);
+      setPublishConfirm(false);
       setNotice(
         preview
           ? "Sample agent created."
@@ -259,6 +375,7 @@ export function Studio({
       }
       setAgents((items) => items.filter((agent) => agent.id !== id));
       setDetail(null);
+      setTab("home");
       setTest(null);
       setPrompt("");
       setShowMoreTests(false);
@@ -409,8 +526,14 @@ export function Studio({
     document.getElementById(`studio-tab-${availableTabs[next][0]}`)?.focus();
   }
   return (
-    <div className="op-site studio-shell">
-      <aside className="studio-sidebar">
+    <div
+      className={`op-site studio-shell${sidebarOpen ? "" : " studio-collapsed"}`}
+    >
+      <aside
+        className="studio-sidebar"
+        id="studio-sidebar"
+        hidden={!sidebarOpen}
+      >
         <Brand />
         <Link
           className="studio-back"
@@ -429,7 +552,9 @@ export function Studio({
             <button
               key={agent.id}
               disabled={busy}
-              aria-current={detail?.id === agent.id ? "page" : undefined}
+              aria-current={
+                !adding && detail?.id === agent.id ? "page" : undefined
+              }
               onClick={() => select(agent.id)}
             >
               <span className="studio-bot">
@@ -446,7 +571,7 @@ export function Studio({
         <button
           className="studio-add"
           disabled={busy || atLimit}
-          onClick={() => setAdding(!adding)}
+          onClick={startNewAgent}
         >
           <Plus size={16} /> New agent
         </button>
@@ -461,7 +586,24 @@ export function Studio({
       <div className="studio-body">
         <header className="studio-topbar">
           <span>
-            Workspace <ChevronRight size={13} /> Agent Studio
+            <SidebarToggle
+              controls="studio-sidebar"
+              expanded={sidebarOpen}
+              onToggle={() => setSidebarOpen((open) => !open)}
+            />
+            Workspace <ChevronRight size={13} />
+            {tab === "home" ? (
+              "Agent Studio"
+            ) : (
+              <button
+                type="button"
+                className="studio-home-link"
+                disabled={busy}
+                onClick={showWelcome}
+              >
+                Back to Agent Studio
+              </button>
+            )}
           </span>
           {canUseAssistant && (
             <Link
@@ -482,56 +624,91 @@ export function Studio({
               simulated.
             </p>
           )}
-          <div className="studio-heading">
+          <div
+            className={`studio-heading${showEditor && detail ? " studio-heading-selected" : ""}`}
+          >
             <div>
               <h1>Agent Studio</h1>
-              <span>
-                Add what your agent should know, then set it up and test it.
-              </span>
+              {showEditor && detail && (
+                <div className="studio-agent-meta">
+                  <strong>{config.name}</strong>
+                  <span className="studio-agent-status">
+                    {current
+                      ? `Published v${current.version_number}`
+                      : "Draft agent"}
+                    {!detail.active ? " · Paused" : ""}
+                  </span>
+                  {hasChanges && (
+                    <span className="studio-agent-status">
+                      Unpublished draft changes
+                    </span>
+                  )}
+                </div>
+              )}
+              {showEditor && (
+                <p className="studio-heading-description">
+                  {viewDescriptions[tab]}
+                </p>
+              )}
             </div>
-            {detail && tab !== "knowledge" && (
-              <div className="studio-heading-actions">
-                <button
-                  className="studio-secondary"
-                  disabled={busy || dirty || (!detail.active && atLimit)}
-                  onClick={() => mutate("state")}
-                >
-                  {detail.active ? <Pause size={15} /> : <Play size={15} />}
-                  {detail.active ? "Pause" : "Activate"}
-                </button>
-                <button
-                  className="studio-primary"
-                  disabled={busy || dirty || (!detail.active && atLimit)}
-                  onClick={() => setPublishConfirm(true)}
-                >
-                  <ArrowUpRight size={16} /> Publish version
-                </button>
-                {canDelete && (
+            {showEditor && detail && (
+              <details className="studio-heading-actions" data-option-menu>
+                <summary aria-label="Agent actions">
+                  <MoreHorizontal size={20} aria-hidden />
+                </summary>
+                <div className="studio-action-list">
                   <button
+                    className="studio-primary"
                     type="button"
-                    className="studio-secondary"
-                    disabled={busy}
-                    onClick={removeAgent}
+                    data-menu-action
+                    disabled={busy || dirty || (!detail.active && atLimit)}
+                    onClick={() => setPublishConfirm(true)}
                   >
-                    Delete agent
+                    <ArrowUpRight size={16} /> Publish Version
                   </button>
-                )}
-                {!preview && detail.published_version && (
-                  <Link
+                  {!preview && detail.published_version && (
+                    <Link
+                      className="studio-secondary"
+                      href={`/app/agents/${detail.id}/widget?workspace=${workspace}`}
+                    >
+                      <Globe size={16} aria-hidden /> Install website widget
+                    </Link>
+                  )}
+                  <button
                     className="studio-secondary"
-                    href={`/app/agents/${detail.id}/widget?workspace=${workspace}`}
+                    type="button"
+                    data-menu-action
+                    disabled={busy || dirty || (!detail.active && atLimit)}
+                    onClick={() => mutate("state")}
                   >
-                    Install website widget
-                  </Link>
-                )}
-              </div>
+                    {detail.active ? <Pause size={15} /> : <Play size={15} />}
+                    {detail.active ? "Pause" : "Activate"}
+                  </button>
+                  {canDelete && (
+                    <button
+                      type="button"
+                      className="studio-secondary"
+                      data-menu-action
+                      disabled={busy}
+                      onClick={removeAgent}
+                    >
+                      <Trash2 size={16} aria-hidden /> Delete agent
+                    </button>
+                  )}
+                </div>
+              </details>
             )}
           </div>
           {adding && (
-            <form className="studio-create" onSubmit={create}>
+            <form
+              className="studio-create"
+              aria-label="Create an AI assistant"
+              onSubmit={create}
+            >
               <label>
                 Agent name
                 <input
+                  ref={newAgentName}
                   required
                   maxLength={80}
                   value={newName}
@@ -539,14 +716,21 @@ export function Studio({
                   placeholder="e.g. Customer support"
                 />
               </label>
-              <button className="studio-primary" disabled={busy}>
+              <button
+                className="studio-primary"
+                disabled={busy || atLimit || !newName.trim()}
+              >
                 Create agent
               </button>
               <button
                 type="button"
                 className="studio-icon-button"
                 aria-label="Close new agent form"
-                onClick={() => setAdding(false)}
+                disabled={busy}
+                onClick={() => {
+                  setError("");
+                  setAdding(false);
+                }}
               >
                 <X size={17} />
               </button>
@@ -555,19 +739,19 @@ export function Studio({
           {error && (
             <div className="studio-error" role="alert">
               {error}
-              {detail && (
+              {!adding && detail && (
                 <button onClick={() => select(detail.id, true)}>
                   Reload saved draft
                 </button>
               )}
             </div>
           )}
-          {notice && (
+          {!adding && notice && (
             <p className="studio-notice" role="status">
               <Check size={15} /> {notice}
             </p>
           )}
-          {publishConfirm && detail && (
+          {showEditor && publishConfirm && detail && (
             <section className="studio-publish-confirm">
               <div>
                 <h2>Publish {config.name}?</h2>
@@ -591,30 +775,41 @@ export function Studio({
               </button>
             </section>
           )}
-          <div
-            className="studio-tabs"
-            onKeyDown={navigateTabs}
-            role="tablist"
-            aria-label="Agent editor"
-          >
-            {availableTabs.map(([value, label, Icon]) => (
-              <button
-                role="tab"
-                id={`studio-tab-${value}`}
-                aria-controls={`studio-panel-${value}`}
-                aria-selected={tab === value}
-                tabIndex={tab === value ? 0 : -1}
-                key={value}
-                onClick={() => setTab(value)}
-              >
-                <Icon size={16} />
-                {label}
-              </button>
-            ))}
-          </div>
+          {tab === "home" && !adding && (
+            <StudioWelcome
+              onCreate={startNewAgent}
+              onKnowledge={knowledge ? () => setTab("knowledge") : undefined}
+              hasAgents={agents.length > 0}
+              atLimit={atLimit}
+              busy={busy}
+            />
+          )}
+          {showEditor && (
+            <div
+              className="studio-tabs"
+              onKeyDown={navigateTabs}
+              role="tablist"
+              aria-label="Agent editor"
+            >
+              {availableTabs.map(([value, label, Icon]) => (
+                <button
+                  role="tab"
+                  id={`studio-tab-${value}`}
+                  aria-controls={`studio-panel-${value}`}
+                  aria-selected={tab === value}
+                  tabIndex={tab === value ? 0 : -1}
+                  key={value}
+                  onClick={() => setTab(value)}
+                >
+                  <Icon size={18} aria-hidden />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {knowledge && (
             <section
-              hidden={tab !== "knowledge"}
+              hidden={!showEditor || tab !== "knowledge"}
               role="tabpanel"
               id="studio-panel-knowledge"
               aria-labelledby="studio-tab-knowledge"
@@ -624,7 +819,12 @@ export function Studio({
                 <button
                   type="button"
                   className="studio-primary"
+                  disabled={busy || (!detail && atLimit)}
                   onClick={() => {
+                    if (!detail) {
+                      startNewAgent();
+                      return;
+                    }
                     setTab("configuration");
                     document
                       .getElementById("studio-tab-configuration")
@@ -636,507 +836,487 @@ export function Studio({
               </div>
             </section>
           )}
-          {tab !== "knowledge" &&
-            (!detail ? (
-              <section
-                className="studio-empty"
-                role="tabpanel"
-                id={`studio-panel-${tab}`}
-                aria-labelledby={`studio-tab-${tab}`}
-              >
-                <Bot size={36} />
-                <h2>Your first agent starts here</h2>
-                <p>
-                  Give it a name, define its instructions, then test a customer
-                  conversation.
-                </p>
-                <button
-                  className="studio-primary"
-                  disabled={atLimit}
-                  onClick={() => setAdding(true)}
+          {showEditor && detail && tab !== "knowledge" && (
+            <section
+              role="tabpanel"
+              id={`studio-panel-${tab}`}
+              aria-labelledby={`studio-tab-${tab}`}
+            >
+              {tab === "configuration" && (
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    mutate("save");
+                  }}
+                  className="studio-editor"
                 >
-                  Create your first agent
-                </button>
-              </section>
-            ) : (
-              <>
-                <div className="studio-agent-meta">
-                  <span className="studio-bot">
-                    <Bot size={20} />
-                  </span>
-                  <div>
-                    <strong>{config.name}</strong>
-                    <span>
-                      {current
-                        ? `Published v${current.version_number}${detail.active ? "" : " · Paused"}`
-                        : "Draft agent"}
-                      {hasChanges ? " · Unpublished draft changes" : ""}
-                    </span>
-                  </div>
-                </div>
-                <section
-                  role="tabpanel"
-                  id={`studio-panel-${tab}`}
-                  aria-labelledby={`studio-tab-${tab}`}
-                >
-                  {tab === "configuration" && (
-                    <form
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        mutate("save");
-                      }}
-                      className="studio-editor"
-                    >
-                      <fieldset disabled={busy}>
-                        <div className="studio-editor-main">
-                          <Panel
-                            title="Identity & personality"
-                            description="Give your agent a clear role and a recognizable voice."
-                          >
-                            <label>
-                              Agent name
-                              <input
-                                maxLength={80}
-                                required
-                                value={config.name}
-                                onChange={(event) =>
-                                  update("name", event.target.value)
-                                }
-                              />
-                            </label>
-                            <label>
+                  <fieldset disabled={busy}>
+                    <div className="studio-editor-main">
+                      <Panel title="Agent identity">
+                        <label>
+                          Agent name
+                          <input
+                            maxLength={80}
+                            required
+                            value={config.name}
+                            onChange={(event) =>
+                              update("name", event.target.value)
+                            }
+                          />
+                        </label>
+                        <div className="studio-instructions">
+                          <div className="studio-instruction-heading">
+                            <label htmlFor="studio-instructions">
                               Instructions
-                              <textarea
-                                aria-label="Instructions"
-                                maxLength={2000}
-                                rows={6}
-                                placeholder="Define the role, tasks and escalation rules."
-                                value={config.instructions}
-                                onChange={(event) =>
-                                  update("instructions", event.target.value)
-                                }
-                              />
                             </label>
-                          </Panel>
-                          <Panel
-                            title="Response behaviour"
-                            description="Set the greeting and how to handle missing information."
-                          >
-                            <label>
-                              Greeting
-                              <input
-                                maxLength={300}
-                                value={config.greeting}
-                                onChange={(event) =>
-                                  update("greeting", event.target.value)
-                                }
-                              />
-                            </label>
-                            <label>
-                              Fallback response
-                              <textarea
-                                aria-label="Fallback response"
-                                maxLength={300}
-                                rows={2}
-                                value={config.fallback_message}
-                                onChange={(event) =>
-                                  update("fallback_message", event.target.value)
-                                }
-                              />
-                            </label>
-                          </Panel>
-                        </div>
-                        <div className="studio-editor-side">
-                          <details className="studio-advanced">
-                            <summary>Advanced settings</summary>
-                            <Panel
-                              title="Business context"
-                              description="Verified facts this agent can use in the playground."
-                            >
-                              <label>
-                                Business information
-                                <textarea
-                                  aria-label="Business information"
-                                  maxLength={3000}
-                                  rows={5}
-                                  placeholder="Add services, products, hours, or approved policies."
-                                  value={config.business_context}
-                                  onChange={(event) =>
-                                    update(
-                                      "business_context",
-                                      event.target.value,
-                                    )
-                                  }
-                                />
-                              </label>
-                            </Panel>
-                            <Panel
-                              title="Intelligence"
-                              description="Model, language, and response style."
-                            >
-                              <label>
-                                AI model
-                                <select
-                                  value={config.model}
-                                  onChange={(event) =>
-                                    update(
-                                      "model",
-                                      event.target
-                                        .value as AgentConfig["model"],
-                                    )
-                                  }
-                                >
-                                  {options.models.map((model) => (
-                                    <option key={model} value={model}>
-                                      {model
-                                        .replace("gemini-", "Gemini ")
-                                        .replaceAll("-", " ")}
-                                    </option>
-                                  ))}
-                                </select>
-                              </label>
-                              <label>
-                                Communication language
-                                <select
-                                  value={config.language}
-                                  onChange={(event) =>
-                                    update(
-                                      "language",
-                                      event.target
-                                        .value as AgentConfig["language"],
-                                    )
-                                  }
-                                >
-                                  {options.languages.map((language) => (
-                                    <option key={language} value={language}>
-                                      {language === "auto"
-                                        ? "Match the customer’s language"
-                                        : language}
-                                    </option>
-                                  ))}
-                                </select>
-                              </label>
-                              <label>
-                                Personality
-                                <textarea
-                                  aria-label="Personality"
-                                  maxLength={300}
-                                  rows={2}
-                                  value={config.personality}
-                                  onChange={(event) =>
-                                    update("personality", event.target.value)
-                                  }
-                                />
-                              </label>
-                              <label>
-                                Response style
-                                <select
-                                  value={config.response_style}
-                                  onChange={(event) =>
-                                    update(
-                                      "response_style",
-                                      event.target
-                                        .value as AgentConfig["response_style"],
-                                    )
-                                  }
-                                >
-                                  <option value="concise">Concise</option>
-                                  <option value="balanced">Balanced</option>
-                                  <option value="detailed">Detailed</option>
-                                </select>
-                              </label>
-                            </Panel>
-                            <Panel
-                              title="Tools & permissions"
-                              description="Grant only the capabilities your agent needs."
-                            >
-                              {options.tools.map((tool) => (
-                                <label className="studio-tool" key={tool}>
-                                  <input
-                                    type="checkbox"
-                                    checked={config.tools.includes(tool)}
-                                    onChange={(event) =>
-                                      update(
-                                        "tools",
-                                        event.target.checked
-                                          ? [...config.tools, tool]
-                                          : config.tools.filter(
-                                              (item) => item !== tool,
-                                            ),
-                                      )
-                                    }
-                                  />
-                                  <span>
-                                    <strong>{toolCopy[tool][0]}</strong>
-                                    <small>{toolCopy[tool][1]}</small>
-                                  </span>
-                                </label>
-                              ))}
-                              <p className="studio-help">
-                                Playground tools are simulated. Customer
-                                messages and business actions need approved
-                                integrations.
-                              </p>
-                            </Panel>
-                          </details>
-                        </div>
-                        <div className="studio-savebar">
-                          <span>
-                            {dirty
-                              ? "You have unsaved changes."
-                              : "Your saved draft is ready to test."}
-                          </span>
-                          <div>
-                            {dirty && (
-                              <button
-                                type="button"
-                                className="studio-secondary"
-                                onClick={() => {
-                                  setConfig({
-                                    ...defaultConfig(detail.config.name),
-                                    ...detail.config,
-                                  });
-                                  setError("");
-                                }}
-                              >
-                                Discard changes
-                              </button>
-                            )}
                             <button
-                              className="studio-primary"
-                              type={dirty ? "submit" : "button"}
-                              onClick={
-                                dirty ? undefined : () => setTab("playground")
-                              }
-                              disabled={busy}
+                              type="button"
+                              className="studio-secondary"
+                              onClick={() => void improveInstructions()}
+                              disabled={busy || !config.name.trim()}
                             >
-                              {busy ? (
-                                <LoaderCircle size={15} />
-                              ) : (
-                                <Save size={15} />
-                              )}{" "}
-                              {dirty
-                                ? "Save and test"
-                                : "Continue to playground"}
+                              <Sparkles size={15} aria-hidden />{" "}
+                              {improving ? "Improving…" : "Improve with AI"}
                             </button>
                           </div>
-                        </div>
-                      </fieldset>
-                    </form>
-                  )}
-                  {tab === "playground" && (
-                    <div className="studio-playground">
-                      <Panel
-                        title="Test a customer conversation"
-                        description="Ask a question your customers might ask before you publish."
-                      >
-                        <p className="studio-sandbox-badge">
-                          Sandbox · No customer messages or business actions are
-                          sent
-                        </p>
-                        <div className="studio-test-answer">
-                          {test ? (
-                            <>
-                              <p className="studio-test-question">
-                                {test.prompt}
-                              </p>
-                              <strong>{config.name}</strong>
-                              <p>
-                                {test.answer ??
-                                  (test.state === "pending"
-                                    ? "Test pending. Reload this agent shortly."
-                                    : "Test failed. Please retry.")}
-                              </p>
-                              {test.tool_trace.map((trace) => (
-                                <small key={trace}>
-                                  <ShieldCheck size={13} />
-                                  {trace}
-                                </small>
-                              ))}
-                            </>
-                          ) : (
-                            <div>
-                              <Bot size={28} />
-                              <h3>Say hello to {config.name}</h3>
-                              <p>{config.greeting}</p>
+                          <textarea
+                            id="studio-instructions"
+                            maxLength={2000}
+                            rows={6}
+                            placeholder="Define the role, tasks and escalation rules."
+                            value={config.instructions}
+                            onChange={(event) => {
+                              update("instructions", event.target.value);
+                              setSuggestion("");
+                            }}
+                          />
+                          {suggestionError && (
+                            <p className="studio-error" role="alert">
+                              {suggestionError}
+                            </p>
+                          )}
+                          {suggestion && (
+                            <div className="studio-suggestion">
+                              <strong role="status">
+                                Suggested instructions
+                              </strong>
+                              <p>{suggestion}</p>
+                              <div>
+                                <button
+                                  type="button"
+                                  className="studio-primary"
+                                  onClick={() => {
+                                    update("instructions", suggestion);
+                                    setSuggestion("");
+                                  }}
+                                >
+                                  Use suggestion
+                                </button>
+                                <button
+                                  type="button"
+                                  className="studio-secondary"
+                                  onClick={() => setSuggestion("")}
+                                >
+                                  Dismiss
+                                </button>
+                              </div>
                             </div>
                           )}
                         </div>
-                        <form className="studio-test-form" onSubmit={runTest}>
-                          <label>
-                            Customer message
-                            <textarea
-                              required
-                              maxLength={1000}
-                              rows={3}
-                              value={prompt}
-                              onChange={(event) =>
-                                setPrompt(event.target.value)
-                              }
-                              onKeyDown={submitOnEnter}
-                              placeholder="Ask a question your customers might ask…"
-                            />
-                          </label>
-                          <button
-                            className="studio-primary"
-                            disabled={busy || dirty || !prompt.trim()}
-                          >
-                            {busy ? (
-                              <LoaderCircle size={16} className="studio-spin" />
-                            ) : (
-                              <Send size={16} />
-                            )}{" "}
-                            Test agent
-                          </button>
-                        </form>
-                        {dirty && (
-                          <p className="studio-help">
-                            Save your changes before testing.
-                          </p>
-                        )}
                       </Panel>
-                      <Panel title="Test configuration">
-                        <dl className="studio-details">
-                          <dt>Model</dt>
-                          <dd>{detail.config.model}</dd>
-                          <dt>Language</dt>
-                          <dd>{detail.config.language}</dd>
-                          <dt>Style</dt>
-                          <dd>{detail.config.response_style}</dd>
-                          <dt>Enabled tools</dt>
-                          <dd>
-                            {(detail.config.tools ?? [])
-                              .map((tool) => toolCopy[tool][0])
-                              .join(", ") || "None"}
-                          </dd>
-                        </dl>
-                        <h3>Recent tests</h3>
-                        {detail.runs.length ? (
-                          (showMoreTests
-                            ? detail.runs
-                            : detail.runs.slice(0, 3)
-                          ).map((run) => (
-                            <button
-                              className="studio-run"
-                              key={run.id}
-                              onClick={() => setTest(run)}
-                            >
-                              <span>{run.prompt}</span>
-                              <small>
-                                {run.state} ·{" "}
-                                {run.latency_ms === null
-                                  ? "pending"
-                                  : `${(run.latency_ms / 1000).toFixed(1)}s`}
-                              </small>
-                            </button>
-                          ))
-                        ) : (
-                          <p className="studio-help">
-                            Run a playground test to see it here.
-                          </p>
-                        )}
-                        {detail.runs.length > 3 && (
+                      <Panel
+                        title="Response behaviour"
+                        description="Set the greeting and how to handle missing information."
+                      >
+                        <label>
+                          Greeting
+                          <input
+                            maxLength={300}
+                            value={config.greeting}
+                            onChange={(event) =>
+                              update("greeting", event.target.value)
+                            }
+                          />
+                        </label>
+                        <label>
+                          Fallback response
+                          <textarea
+                            aria-label="Fallback response"
+                            maxLength={300}
+                            rows={2}
+                            value={config.fallback_message}
+                            onChange={(event) =>
+                              update("fallback_message", event.target.value)
+                            }
+                          />
+                        </label>
+                      </Panel>
+                    </div>
+                    <div className="studio-editor-side">
+                      <Panel title="Intelligence">
+                        <label>
+                          Personality
+                          <select
+                            value={config.personality}
+                            onChange={(event) =>
+                              update("personality", event.target.value)
+                            }
+                          >
+                            {!personalities.some(
+                              ([, value]) => value === config.personality,
+                            ) && (
+                              <option value={config.personality}>
+                                {config.personality || "No personality set"}
+                              </option>
+                            )}
+                            {personalities.map(([label, value]) => (
+                              <option value={value} key={value}>
+                                {label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          AI model
+                          <select
+                            value={config.model}
+                            onChange={(event) =>
+                              update(
+                                "model",
+                                event.target.value as AgentConfig["model"],
+                              )
+                            }
+                          >
+                            {options.models.map((model) => (
+                              <option key={model} value={model}>
+                                {model
+                                  .replace("gemini-", "Gemini ")
+                                  .replaceAll("-", " ")}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          Communication language
+                          <select
+                            value={config.language}
+                            onChange={(event) =>
+                              update(
+                                "language",
+                                event.target.value as AgentConfig["language"],
+                              )
+                            }
+                          >
+                            {options.languages.map((language) => (
+                              <option key={language} value={language}>
+                                {language === "auto"
+                                  ? "Match the customer’s language"
+                                  : language}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          Response style
+                          <select
+                            value={config.response_style}
+                            onChange={(event) =>
+                              update(
+                                "response_style",
+                                event.target
+                                  .value as AgentConfig["response_style"],
+                              )
+                            }
+                          >
+                            <option value="concise">Concise</option>
+                            <option value="balanced">Balanced</option>
+                            <option value="detailed">Detailed</option>
+                          </select>
+                        </label>
+                      </Panel>
+                      {options.tools.length > 0 && (
+                        <details className="studio-advanced">
+                          <summary>Tools &amp; permissions</summary>
+                          <Panel
+                            title="Agent capabilities"
+                            description="Grant only the capabilities your agent needs."
+                          >
+                            {options.tools.map((tool) => (
+                              <label className="studio-tool" key={tool}>
+                                <input
+                                  type="checkbox"
+                                  checked={config.tools.includes(tool)}
+                                  onChange={(event) =>
+                                    update(
+                                      "tools",
+                                      event.target.checked
+                                        ? [...config.tools, tool]
+                                        : config.tools.filter(
+                                            (item) => item !== tool,
+                                          ),
+                                    )
+                                  }
+                                />
+                                <span>
+                                  <strong>{toolCopy[tool][0]}</strong>
+                                  <small>{toolCopy[tool][1]}</small>
+                                </span>
+                              </label>
+                            ))}
+                            <p className="studio-help">
+                              Playground tools are simulated. Customer messages
+                              and business actions need approved integrations.
+                            </p>
+                          </Panel>
+                        </details>
+                      )}
+                    </div>
+                    <div className="studio-savebar">
+                      <span>
+                        {dirty
+                          ? "You have unsaved changes."
+                          : "Your saved draft is ready to test."}
+                      </span>
+                      <div>
+                        {dirty && (
                           <button
                             type="button"
                             className="studio-secondary"
-                            aria-expanded={showMoreTests}
-                            onClick={() => setShowMoreTests(!showMoreTests)}
+                            onClick={() => {
+                              setConfig({
+                                ...defaultConfig(detail.config.name),
+                                ...detail.config,
+                              });
+                              setError("");
+                            }}
                           >
-                            {showMoreTests ? "See less" : "See more"}
+                            Discard changes
                           </button>
                         )}
-                      </Panel>
+                        <button
+                          className="studio-primary"
+                          type={dirty ? "submit" : "button"}
+                          onClick={
+                            dirty ? undefined : () => setTab("playground")
+                          }
+                          disabled={busy}
+                        >
+                          {busy ? (
+                            <LoaderCircle size={15} />
+                          ) : (
+                            <Save size={15} />
+                          )}{" "}
+                          {dirty ? "Save and test" : "Continue to playground"}
+                        </button>
+                      </div>
                     </div>
-                  )}
-                  {tab === "history" && (
-                    <Panel
-                      title="Version history"
-                      description="Published snapshots stay immutable. Edit the draft to prepare the next version."
-                    >
-                      {detail.versions.length ? (
-                        detail.versions.map((version) => (
-                          <details className="studio-version" key={version.id}>
-                            <summary>
-                              <strong>Version {version.version_number}</strong>
-                              <span>
-                                {version.id === detail.published_version
-                                  ? "Current"
-                                  : "Previous"}
-                              </span>
-                              <time dateTime={version.published_at}>
-                                {new Date(
-                                  version.published_at,
-                                ).toLocaleString()}
-                              </time>
-                            </summary>
-                            <dl className="studio-details">
-                              {Object.entries(version.config).map(
-                                ([key, value]) => (
-                                  <div key={key}>
-                                    <dt>{key.replaceAll("_", " ")}</dt>
-                                    <dd>
-                                      {Array.isArray(value)
-                                        ? value.join(", ") || "None"
-                                        : value || "Not specified"}
-                                    </dd>
-                                  </div>
-                                ),
-                              )}
-                            </dl>
-                          </details>
-                        ))
-                      ) : (
-                        <div className="studio-empty">
-                          <GitBranch size={28} />
-                          <h3>No published versions yet</h3>
+                  </fieldset>
+                </form>
+              )}
+              {tab === "playground" && (
+                <div className="studio-playground">
+                  <Panel
+                    title="Test a customer conversation"
+                    description="Ask a question your customers might ask before you publish."
+                  >
+                    <p className="studio-sandbox-badge">
+                      Sandbox · No customer messages or business actions are
+                      sent
+                    </p>
+                    <div className="studio-test-answer">
+                      {test ? (
+                        <>
+                          <p className="studio-test-question">{test.prompt}</p>
+                          <strong>{config.name}</strong>
                           <p>
-                            Test your saved draft, then publish your first
-                            version.
+                            {test.answer ??
+                              (test.state === "pending"
+                                ? "Test pending. Reload this agent shortly."
+                                : "Test failed. Please retry.")}
                           </p>
+                          {test.tool_trace.map((trace) => (
+                            <small key={trace}>
+                              <ShieldCheck size={13} />
+                              {trace}
+                            </small>
+                          ))}
+                        </>
+                      ) : (
+                        <div>
+                          <Bot size={28} />
+                          <h3>Say hello to {config.name}</h3>
+                          <p>{config.greeting}</p>
                         </div>
                       )}
-                    </Panel>
+                    </div>
+                    <form className="studio-test-form" onSubmit={runTest}>
+                      <label>
+                        Customer message
+                        <textarea
+                          required
+                          maxLength={1000}
+                          rows={3}
+                          value={prompt}
+                          onChange={(event) => setPrompt(event.target.value)}
+                          onKeyDown={submitOnEnter}
+                          placeholder="Ask a question your customers might ask…"
+                        />
+                      </label>
+                      <button
+                        className="studio-primary"
+                        disabled={busy || dirty || !prompt.trim()}
+                      >
+                        {busy ? (
+                          <LoaderCircle size={16} className="studio-spin" />
+                        ) : (
+                          <Send size={16} />
+                        )}{" "}
+                        Test agent
+                      </button>
+                    </form>
+                    {dirty && (
+                      <p className="studio-help">
+                        Save your changes before testing.
+                      </p>
+                    )}
+                  </Panel>
+                  <Panel title="Test configuration">
+                    <dl className="studio-details">
+                      <dt>Model</dt>
+                      <dd>{detail.config.model}</dd>
+                      <dt>Language</dt>
+                      <dd>{detail.config.language}</dd>
+                      <dt>Style</dt>
+                      <dd>{detail.config.response_style}</dd>
+                      <dt>Enabled tools</dt>
+                      <dd>
+                        {(detail.config.tools ?? [])
+                          .map((tool) => toolCopy[tool][0])
+                          .join(", ") || "None"}
+                      </dd>
+                    </dl>
+                    <h3>Recent tests</h3>
+                    {detail.runs.length ? (
+                      (showMoreTests
+                        ? detail.runs
+                        : detail.runs.slice(0, 3)
+                      ).map((run) => (
+                        <button
+                          className="studio-run"
+                          key={run.id}
+                          onClick={() => setTest(run)}
+                        >
+                          <span>{run.prompt}</span>
+                          <small>
+                            {run.state} ·{" "}
+                            {run.latency_ms === null
+                              ? "pending"
+                              : `${(run.latency_ms / 1000).toFixed(1)}s`}
+                          </small>
+                        </button>
+                      ))
+                    ) : (
+                      <p className="studio-help">
+                        Run a playground test to see it here.
+                      </p>
+                    )}
+                    {detail.runs.length > 3 && (
+                      <button
+                        type="button"
+                        className="studio-secondary"
+                        aria-expanded={showMoreTests}
+                        onClick={() => setShowMoreTests(!showMoreTests)}
+                      >
+                        {showMoreTests ? "See less" : "See more"}
+                      </button>
+                    )}
+                  </Panel>
+                </div>
+              )}
+              {tab === "history" && (
+                <Panel
+                  title="Version history"
+                  description="Published snapshots stay immutable. Edit the draft to prepare the next version."
+                >
+                  {detail.versions.length ? (
+                    detail.versions.map((version) => (
+                      <details className="studio-version" key={version.id}>
+                        <summary>
+                          <strong>Version {version.version_number}</strong>
+                          <span>
+                            {version.id === detail.published_version
+                              ? "Current"
+                              : "Previous"}
+                          </span>
+                          <time dateTime={version.published_at}>
+                            {new Date(version.published_at).toLocaleString()}
+                          </time>
+                        </summary>
+                        <dl className="studio-details">
+                          {Object.entries(version.config).map(
+                            ([key, value]) => (
+                              <div key={key}>
+                                <dt>{key.replaceAll("_", " ")}</dt>
+                                <dd>
+                                  {Array.isArray(value)
+                                    ? value.join(", ") || "None"
+                                    : value || "Not specified"}
+                                </dd>
+                              </div>
+                            ),
+                          )}
+                        </dl>
+                      </details>
+                    ))
+                  ) : (
+                    <div className="studio-empty">
+                      <GitBranch size={28} />
+                      <h3>No published versions yet</h3>
+                      <p>
+                        Test your saved draft, then publish your first version.
+                      </p>
+                    </div>
                   )}
-                  {tab === "history" && (
-                    <>
-                      <div className="studio-performance-grid">
-                        {[
-                          ["Successful tests", detail.performance.completed],
-                          ["Failed tests", detail.performance.failed],
-                          [
-                            "Average response",
-                            detail.performance.average_latency_ms === null
-                              ? "—"
-                              : `${(detail.performance.average_latency_ms / 1000).toFixed(1)}s`,
-                          ],
-                          ["Simulated handoffs", detail.performance.handoffs],
-                        ].map(([label, value]) => (
-                          <Panel key={label} title={String(label)}>
-                            <strong className="studio-performance-value">
-                              {value}
-                            </strong>
-                          </Panel>
-                        ))}
-                      </div>
-                      <Panel title="Playground usage">
-                        <p>
-                          {detail.performance.input_tokens.toLocaleString()}{" "}
-                          input tokens ·{" "}
-                          {detail.performance.output_tokens.toLocaleString()}{" "}
-                          output tokens · {detail.performance.pending} pending
-                          tests
-                        </p>
-                        <p className="studio-help">
-                          These metrics cover saved playground tests. Live
-                          conversation performance will appear after a customer
-                          integration is connected.
-                        </p>
+                </Panel>
+              )}
+              {tab === "history" && (
+                <>
+                  <div className="studio-performance-grid">
+                    {[
+                      ["Successful tests", detail.performance.completed],
+                      ["Failed tests", detail.performance.failed],
+                      [
+                        "Average response",
+                        detail.performance.average_latency_ms === null
+                          ? "—"
+                          : `${(detail.performance.average_latency_ms / 1000).toFixed(1)}s`,
+                      ],
+                      ["Simulated handoffs", detail.performance.handoffs],
+                    ].map(([label, value]) => (
+                      <Panel key={label} title={String(label)}>
+                        <strong className="studio-performance-value">
+                          {value}
+                        </strong>
                       </Panel>
-                    </>
-                  )}
-                </section>
-              </>
-            ))}
+                    ))}
+                  </div>
+                  <Panel title="Playground usage">
+                    <p>
+                      {detail.performance.input_tokens.toLocaleString()} input
+                      tokens ·{" "}
+                      {detail.performance.output_tokens.toLocaleString()} output
+                      tokens · {detail.performance.pending} pending tests
+                    </p>
+                    <p className="studio-help">
+                      These metrics cover saved playground tests. Live
+                      conversation performance will appear after a customer
+                      integration is connected.
+                    </p>
+                  </Panel>
+                </>
+              )}
+            </section>
+          )}
         </main>
       </div>
     </div>

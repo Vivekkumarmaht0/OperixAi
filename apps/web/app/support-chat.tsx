@@ -163,6 +163,7 @@ export function SupportChat() {
         id={id}
         ref={dialog}
         className="ori-dialog"
+        data-option-dialog
         aria-labelledby={id + "-title"}
         onClose={() => setOpen(false)}
       >

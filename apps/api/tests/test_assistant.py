@@ -107,6 +107,10 @@ def test_owner_chat_history_quota_and_confirmed_actions(request, monkeypatch, fa
             assert snapshot["business"] == "Shared shop"
             assert all("secret" not in k for k in snapshot)
             assert snapshot["usage"]["active_agents"] == 0
+            assert len(snapshot["as_of"]) == 10
+            assert len(snapshot["usage"]["window_start"]) == 10
+            assert len(snapshot["usage"]["window_end"]) == 10
+            assert "Format the answer string as Markdown" in system
             if model == cfg.gemini_model:
                 if failure == "busy":
                     raise Problem(503, "ai_provider_busy", "Fixture unavailable.")
